@@ -541,7 +541,7 @@
       '<div class="shapes-block" data-sheet-id="shapes"><h2>12 kształtów — kolejność stopni</h2>' +
       '<p class="sheet-lead">Indeksy dotyczą aktywnych stopni drabiny 0…A−1. Dla Block podano pary i bloki, które brzmią w jednym kroku.</p>' +
       '<div class="sheet-table-wrap"><table class="param-table shape-table"><thead><tr><th>Shape</th><th>Zasada</th><th>A = 4 (pierwsze kroki)</th><th>A = 6 (pierwsze kroki)</th><th>Okres</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="small-note">Pełna analiza źródeł kształtów 7–12: <a class="inline-link" href="../analiza_midi_glass.md" target="_blank" rel="noopener">docs/analiza_midi_glass.md</a>.</p></div>';
+      '<p class="small-note">Pełna analiza źródeł kształtów 7–12: <a class="inline-link" href="analiza_midi_glass.md" target="_blank" rel="noopener">docs/analiza_midi_glass.md</a>.</p></div>';
   }
 
   // ------------------------------------------------------------------ global events
