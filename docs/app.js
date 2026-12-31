@@ -52,6 +52,7 @@
   var device, studio, tooltipState = null;
   var els = {};
   var suppressHash = false;
+  var beachDemoTimer = 0, beachDemoStage = -1, beachDemoStages = null;
 
   // ------------------------------------------------------------------ init
   function init() {
@@ -73,6 +74,7 @@
       inputHost: els.inputPanel, outputHost: els.outputPanel, transportHost: els.transportPanel, readoutHost: els.eventReadout,
       params: state.params,
       onLcd: function (lcdState) { device.drawLcd(lcdState); },
+      onPlayingChange: function (playing) { if (!playing) stopBeachDemo(); },
       onTransportChange: function () { /* panel status is rendered on demand */ }
     });
     device.drawLcd(studio.buildLcdState());
@@ -137,6 +139,12 @@
         '<span class="rb-sub">' + esc(r.subtitle) + ' · ' + r.bpm + ' BPM · ' + esc(r.meter) + '</span></span>' +
         '<span class="rb-count">5 kroków</span></button>';
     }).join('');
+    var beachHtml = (C.beachWalks || []).map(function (w) {
+      return '<button type="button" class="list-btn recipe-btn" data-start-walk="' + w.id + '">' +
+        '<span class="rb-main"><span class="rb-top"><b>' + esc(w.title) + '</b><span class="rb-piece">' + esc(w.piece) + '</span></span>' +
+        '<span class="rb-sub">' + esc(w.subtitle) + ' · ' + w.bpm + ' BPM · ' + esc(w.meter) + '</span></span>' +
+        '<span class="rb-count">' + w.steps.length + ' kroków</span></button>';
+    }).join('');
     var stepN = walk.steps.length;
     return '' +
       '<div class="panel-intro">' +
@@ -157,6 +165,10 @@
       '<div class="glass-section">' +
         '<div class="glass-head"><span class="glass-mark">Glass</span><div><h4>Philip Glass: 5 przebiegów</h4><p>One → Five. Materiał harmoniczny z nagrań, ustawienia urządzenia, wynik w dwóch rolkach i wersja „zrób to w Live”.</p></div></div>' +
         '<div class="list glass-list">' + recipesHtml + '</div>' +
+      '</div>' +
+      '<div class="glass-section beach-section">' +
+        '<div class="glass-head"><span class="glass-mark beach-mark">Knee</span><div><h4>Einstein on the Beach: 2 walkthroughy</h4><p>Knee Play 2, sekcja B. Pięć czteronutowych drabin oraz teleskopowe zwijanie i rozwijanie komórki arpeggio.</p></div></div>' +
+        '<div class="list glass-list beach-list">' + beachHtml + '</div>' +
       '</div>' +
       '<h4 class="list-title">Widoki <span class="count">8</span></h4>' +
       '<div class="list view-list">' + viewsHtml + '</div>' +
@@ -183,6 +195,7 @@
         var r = C.recipeById[w.recipeId];
         return r && (r.focus === viewId || viewId === 'rolls' || (viewId === 'process' && r.notes.length > 0));
       }
+      if (w.kind === 'beach') return !w.views || w.views.indexOf(viewId) >= 0;
       return viewId === 'rolls' || viewId === 'process' || viewId === 'voiceA' || viewId === 'lcd';
     }).slice(0, 4);
     return '' +
@@ -217,9 +230,16 @@
     var idx = clampInt(state.panel.stepIdx, 0, walk.steps.length - 1);
     var step = walk.steps[idx];
     var isGlass = walk.kind === 'glass';
-    var pills = isGlass ? '<div class="recipe-pills" aria-label="Przełącz przepis">' + C.recipes.map(function (r) {
-      return '<button type="button" class="recipe-pill' + (r.id === walk.recipeId ? ' active' : '') + '" data-start-walk="glass-' + r.id + '"><b>' + esc(r.title) + '</b><span>' + esc(r.piece.replace('Metamorphosis ', '')) + '</span></button>';
-    }).join('') + '</div>' : '';
+    var pills = '';
+    if (isGlass) {
+      pills = '<div class="recipe-pills" aria-label="Przełącz przepis">' + C.recipes.map(function (r) {
+        return '<button type="button" class="recipe-pill' + (r.id === walk.recipeId ? ' active' : '') + '" data-start-walk="glass-' + r.id + '"><b>' + esc(r.title) + '</b><span>' + esc(r.piece.replace('Metamorphosis ', '')) + '</span></button>';
+      }).join('') + '</div>';
+    } else if (walk.kind === 'beach') {
+      pills = '<div class="recipe-pills" aria-label="Przełącz walkthrough">' + (C.beachWalks || []).map(function (w) {
+        return '<button type="button" class="recipe-pill' + (w.id === walk.id ? ' active' : '') + '" data-start-walk="' + w.id + '"><b>' + esc(w.title) + '</b><span>' + esc(w.tag || w.piece) + '</span></button>';
+      }).join('') + '</div>';
+    }
     var done = stepApplied(walk, step);
     var check = '';
     if (step.apply) {
@@ -355,6 +375,7 @@
     els.zoomBack.hidden = !state.zoomView;
   }
   function showOverview(skipHash) {
+    stopBeachDemo();
     clearCoach(); setZoom(null);
     state.panel = { mode: 'overview' };
     renderPanel();
@@ -363,6 +384,7 @@
   function openView(viewId, opts) {
     opts = opts || {};
     var v = getView(viewId); if (!v) return;
+    stopBeachDemo();
     state.panel = { mode: 'view', viewId: viewId };
     if (isZoomableView(viewId)) {
       clearCoach();
@@ -387,6 +409,7 @@
   function startWalk(walkId, stepIdx, opts) {
     opts = opts || {};
     var walk = C.walkById[walkId]; if (!walk) return;
+    stopBeachDemo();
     var idx = clampInt(stepIdx === undefined ? 0 : stepIdx, 0, walk.steps.length - 1);
     state.panel = { mode: 'walk', walkId: walkId, stepIdx: idx };
     var step = walk.steps[idx];
@@ -401,6 +424,7 @@
     var idx = absoluteIdx !== undefined ? absoluteIdx : state.panel.stepIdx + delta;
     idx = clampInt(idx, 0, walk.steps.length - 1);
     if (idx === state.panel.stepIdx && !opts.force) return;
+    stopBeachDemo();
     state.panel.stepIdx = idx;
     var step = walk.steps[idx];
     applyStepFocus(walk, step);
@@ -414,7 +438,17 @@
     var step = walk.steps[state.panel.stepIdx]; if (!step || !step.apply) return;
     var kind = step.apply;
     var setup = step.setup || null;
-    if ((kind === 'demo' || kind === 'demo+play') && setup) {
+    stopBeachDemo();
+    if (kind === 'telescope' && setup) {
+      if (studio.playing) studio.panic();
+      studio.setInputConfig({ notes: setup.notes || [], bpm: setup.bpm, meter: setup.meter, beatsPerBar: setup.beatsPerBar, loopBars: setup.loopBars });
+      applyParams(setup.params);
+      setTimeout(function () {
+        studio.play();
+        startBeachDemo(setup);
+      }, 80);
+      toast('Telescoping: start — 6 nut (UpDown, A = 4).');
+    } else if ((kind === 'demo' || kind === 'demo+play') && setup) {
       if (setup.params) applyParams(setup.params);
       studio.setInputConfig({ notes: setup.notes || [], bpm: setup.bpm, meter: setup.meter, beatsPerBar: setup.beatsPerBar, loopBars: setup.loopBars });
       if (kind === 'demo+play') { setTimeout(function () { studio.play(); }, 80); }
@@ -434,13 +468,45 @@
     }
     state.applied[walk.id + ':' + step.id] = true;
     if (kind === 'params') renderPanel(); else updateStepActionUi(walk, step, true);
-    var forceScroll = isMobileLayout() && kind.indexOf('play') >= 0;
+    var forceScroll = isMobileLayout() && (kind.indexOf('play') >= 0 || kind === 'telescope');
     focusView(step.focus, null, forceScroll);
   }
   function updateStepActionUi(walk, step, ok) {
     var btn = $('[data-walk-action]', els.panelScroll), chk = $('[data-step-check]', els.panelScroll);
     if (btn) { btn.classList.add('is-done'); if (btn.textContent.indexOf('✓') !== 0) btn.textContent = '✓ ' + (step.applyLabel || 'Zastosuj'); }
     if (chk) chk.textContent = ok ? 'Zastosowano w studiu. Możesz zmieniać wartości ręcznie.' : '';
+  }
+
+  // Automatyczny pokaz "Telescoping": przy granicach obiegu pętli zmienia Start, Target i Shape.
+  function stopBeachDemo() {
+    if (beachDemoTimer) { clearInterval(beachDemoTimer); beachDemoTimer = 0; }
+    beachDemoStages = null;
+    beachDemoStage = -1;
+  }
+  function startBeachDemo(setup) {
+    stopBeachDemo();
+    var stages = setup && setup.stages ? setup.stages : [];
+    if (!stages.length) return;
+    beachDemoStages = stages;
+    beachDemoStage = 0;
+    beachDemoTimer = setInterval(function () {
+      if (!studio.playing || !studio.lastSnap || !beachDemoStages) { stopBeachDemo(); return; }
+      var snap = studio.lastSnap, clipBeats = studio.clipBeats;
+      if (!(clipBeats > 0)) return;
+      var loop = Math.floor(snap.absBeat / clipBeats + 1e-9);
+      var nextBoundary = (loop + 1) * clipBeats;
+      var stepBeats = M.rateBeats(state.params.arate, state.params.aratemode);
+      var lead = Math.max(0.08, stepBeats * 0.45);
+      if (nextBoundary - snap.absBeat <= lead) {
+        var nextIdx = (loop + 1) % beachDemoStages.length;
+        if (nextIdx !== beachDemoStage) {
+          beachDemoStage = nextIdx;
+          var st = beachDemoStages[nextIdx];
+          applyParams({ startnotes: st.target, targetnotes: st.target, ashape: st.shape });
+          toast('Telescoping · etap ' + (nextIdx + 1) + ' z ' + beachDemoStages.length + ': ' + st.label + ' (' + st.shapeName + ', A = ' + st.target + ')');
+        }
+      }
+    }, 16);
   }
 
   function parseHashAndRender() {
@@ -596,6 +662,7 @@
     if (t.dataset.stepGo !== undefined) { goStep(0, Number(t.dataset.stepGo)); return; }
     if (t.dataset.loadExample === 'demo') {
       var d = C.basicsDemo;
+      stopBeachDemo();
       applyParams(d.params);
       studio.setInputConfig({ notes: d.notes, bpm: d.bpm, meter: d.meter, beatsPerBar: d.beatsPerBar, loopBars: d.loopBars });
       toast('Wstawiono przykład: F–A–C w czterech akordach. Naciśnij Zagraj.');

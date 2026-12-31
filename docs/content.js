@@ -372,6 +372,190 @@
     '<p>Pięć przebiegów z albumu <i>Philip Glass Solo Piano</i> (1989): każdy bierze materiał harmoniczny z nagrania, ustawia urządzenie i pokazuje wynik w dwóch rolkach.</p>' +
     '<p>Wspólny mianownik: akord w górnej rolce, urządzenie `Metamorphosis` przed instrumentem i parametry dobrane do utworu. Tutaj ten sam proces dzieje się w przeglądarce.</p>';
 
+  // Sekcja B: Einstein on the Beach — Knee Play 2.
+  // Pięć czteronutowych drabin i "teleskopowe" komórki arpeggio 6→4→3→2→1→2→3→4→6.
+  var SHAPE_UP = M.SHAPE_LABELS.indexOf('Up');
+  var SHAPE_UPDOWN = M.SHAPE_LABELS.indexOf('UpDown');
+
+  var BEACH_CHORD_DEFS = [
+    { label: 'C4–F4–A♭4–C5', pitches: [60, 65, 68, 72] },
+    { label: 'C♯4–F4–A♭4–C♯5', pitches: [61, 65, 68, 73] },
+    { label: 'C♯4–E4–A4–C♯5', pitches: [61, 64, 69, 73] },
+    { label: 'D♯4–F♯4–A4–B4', pitches: [63, 66, 69, 71] },
+    { label: 'B3–E4–G♯4–B4', pitches: [59, 64, 68, 71] }
+  ];
+  var BEACH_CHORD_BEATS = 4;
+  var BEACH_CHORDS = concatNotes(BEACH_CHORD_DEFS.map(function (c, i) {
+    return chordBlock(i * BEACH_CHORD_BEATS, BEACH_CHORD_BEATS, c.pitches);
+  }));
+  var BEACH_CHORD_TEXT = BEACH_CHORD_DEFS.map(function (c) { return c.label; }).join(' · ');
+
+  var BEACH_BASE_PARAMS = fullParams({
+    octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
+    aon: 1, arate: 2, aratemode: 1, ashape: SHAPE_UPDOWN, aphase: 0, agate: 90, aoct: 0,
+    bon: 0, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 55, boct: 0,
+    velocity: 108, accent: 6
+  });
+
+  var BEACH_SETUP = {
+    params: BEACH_BASE_PARAMS,
+    notes: BEACH_CHORDS,
+    bpm: 152, meter: '4/4', beatsPerBar: 4, loopBars: 5
+  };
+
+  function beachStage(id, label, shape, target, cell) {
+    return { id: id, label: label, shape: shape, shapeName: M.SHAPE_LABELS[shape], target: target, cell: cell };
+  }
+
+  var TELESCOPING_STAGES = [
+    beachStage('six-a', '6 nut', SHAPE_UPDOWN, 4, [0, 1, 2, 3, 2, 1]),
+    beachStage('four-a', '4 nuty', SHAPE_UP, 4, [0, 1, 2, 3]),
+    beachStage('three-a', '3 nuty', SHAPE_UP, 3, [0, 1, 2]),
+    beachStage('two-a', '2 nuty', SHAPE_UP, 2, [0, 1]),
+    beachStage('one', '1 nuta', SHAPE_UP, 1, [0]),
+    beachStage('two-b', '2 nuty', SHAPE_UP, 2, [0, 1]),
+    beachStage('three-b', '3 nuty', SHAPE_UP, 3, [0, 1, 2]),
+    beachStage('four-b', '4 nuty', SHAPE_UP, 4, [0, 1, 2, 3]),
+    beachStage('six-b', '6 nut', SHAPE_UPDOWN, 4, [0, 1, 2, 3, 2, 1])
+  ];
+
+  var TELESCOPING_DEMO = {
+    params: BEACH_BASE_PARAMS,
+    notes: BEACH_CHORDS,
+    bpm: 152, meter: '4/4', beatsPerBar: 4, loopBars: 5,
+    stages: TELESCOPING_STAGES
+  };
+
+  var TELESCOPING_SEQUENCE_TEXT = TELESCOPING_STAGES.map(function (s) {
+    return s.label + ' (' + s.shapeName + ', A = ' + s.target + ')';
+  }).join(' → ');
+
+  function onTheBeachSteps() {
+    return [
+      {
+        id: 'source', title: 'Pięć drabin z sekcji B', kicker: 'Źródło',
+        lead: 'Sekcja B „Knee Play 2” opiera się na pięciu czteronutowych drabinach arpeggio, powtarzanych w stałym cyklu.',
+        body: 'Analiza transkrypcji smyczków pokazała, że w sekcjach B1 i B2 1515 z 1734 nut (87%) należy do prostych, powtarzalnych komórek. Pięć drabin to: ' + BEACH_CHORD_TEXT + '. Każda z nich jest pełnym arpeggio tam i z powrotem w pulsie 1/8T przy 152 BPM.',
+        html: '<div class="fact-grid">' +
+          '<div><span>Utwór</span><b>Knee Play 2 · sekcja B</b></div>' +
+          '<div><span>Materiał</span><b>5 czteronutowych drabin</b></div>' +
+          '<div><span>Siatka</span><b>152 BPM · 1/8T</b></div>' +
+          '<div><span>Obieg</span><b>5 akordów · 5 taktów 4/4</b></div>' +
+          '</div>' +
+          '<p class="small-note">To skrót laboratoryjny: w nagraniu każda drabina jest powtarzana dłużej, a tempo delikatnie faluje. Dokumentacja używa jednego taktu na akord, czyli dwóch pełnych komórek UpDown, żeby cykl był czytelny.</p>',
+        focus: null, apply: null
+      },
+      {
+        id: 'chords', title: 'Wpisz pięć czteronutowych drabin', kicker: 'Akord wejściowy',
+        lead: 'Każdy akord to komplet czterech stopni drabiny: pryma, tercja, kwinta i górna oktawa.',
+        body: 'W górnej rolce układamy pięć bloków po cztery nuty. Każdy blok trwa 4 beaty, czyli 12 kroków 1/8T — dwa pełne okresy UpDown dla A = 4 (6 + 6 kroków). Kolejne akordy przechodzą bez resetowania fazy, bo długość bloku jest wielokrotnością okresów wszystkich konturów używanych w „Telescoping”: 6, 4, 3, 2 i 1.',
+        html: '<p>Kliknij <b>Wstaw pięć drabin</b>, aby wpisać akordy i ustawić 152 BPM, metrum 4/4 oraz pętlę 5 taktów (20 beatów). Kolejność: ' + BEACH_CHORD_TEXT + '.</p>',
+        focus: 'rolls', apply: 'recipe', applyLabel: 'Wstaw pięć drabin', setup: BEACH_SETUP
+      },
+      {
+        id: 'params', title: 'Ustaw pełną komórkę 6 nut', kicker: 'Parametry',
+        lead: 'Przy Octaves 1 czteronutowy akord daje drabinę o długości 4, a UpDown dla A = 4 gra pełne wejście i powrót.',
+        body: 'Kształt UpDown dla A = 4 odwiedza stopnie 0, 1, 2, 3, 2, 1. Głos B jest wyłączony, bo partia jest monofoniczna. Gate 90% przy kroku 1/8T (131,6 ms przy 152 BPM) daje nuty o długości ok. 118 ms, blisko transkrypcji. Velocity 108 i Accent 6 dają wyrównane, lekko akcentowane arpeggio.',
+        html: '<p>Kliknij <b>Ustaw parametry</b>, a potem sprawdź w powiększonym widoku Voice A kształt <b>UpDown</b>, tryb <b>Triplet</b> i <b>Gate 90%</b>. W widoku Process zobaczysz Start = Target = 4, czyli brak procesu addytywnego — zmiany wynikają wyłącznie z klipu akordów.</p>',
+        focus: 'voiceA', apply: 'params', applyLabel: 'Ustaw parametry', params: BEACH_BASE_PARAMS
+      },
+      {
+        id: 'play', title: 'Zagraj i porównaj drabiny', kicker: 'Przebieg',
+        lead: 'Posłuchaj, jak pięć akordów daje pięć kolejnych komórek 0,1,2,3,2,1.',
+        body: 'Na obieg pętli przypada 60 nut: pięć drabin po dwanaście nut, czyli po dwa przebiegi komórki 0,1,2,3,2,1 na każdy akord. Pierwsza komórka to C4–F4–A♭4–C5–A♭4–F4, druga C♯4–F4–A♭4–C♯5–A♭4–F4, trzecia C♯4–E4–A4–C♯5–A4–E4, czwarta D♯4–F♯4–A4–B4–A4–F♯4, piąta B3–E4–G♯4–B4–G♯4–E4.',
+        html: '<p>Naciśnij <b>Zagraj i porównaj</b>. W dolnym rollu kliknij dowolną nutę, aby zobaczyć jej stopień drabiny i krok. Pętla powtarza pięć drabin bez zerowania procesu.</p>',
+        focus: 'rolls', apply: 'recipe+play', applyLabel: 'Zagraj i porównaj', setup: BEACH_SETUP
+      },
+      {
+        id: 'live', title: 'Ten sam cykl w Live', kicker: 'Praca w Live',
+        lead: 'Przenieś pięć drabin do Abletona jako klip akordowy i zostaw urządzeniu resztę.',
+        body: 'Dodaj Metamorphosis na ścieżkę MIDI przed instrumentem. Wgraj klip z pięcioma czteronutowymi akordami (każdy po 4 beaty, czyli po jednym takcie 4/4), ustaw 152 BPM i 1/8T. Włącz tylko głos A, wyłącz B, ustaw Octaves 1, Start = Target = 4, Shape UpDown i Gate 90%. W oryginalnej sekcji B każda drabina jest powtarzana kilka razy, zanim pojawi się następna — wydłuż odpowiednio nuty w klipie.',
+        html: '<div class="fact-grid">' +
+          '<div><span>Tempo</span><b>152 BPM</b></div>' +
+          '<div><span>Rytm</span><b>1/8T · Gate 90%</b></div>' +
+          '<div><span>Drabiny</span><b>' + BEACH_CHORD_TEXT + '</b></div>' +
+          '<div><span>Kształt</span><b>UpDown · A = 4</b></div>' +
+          '</div>' +
+          '<p>Gdy zmniejszysz Target i zmienisz Shape na Up, ta sama pętla zmieni się w zwijającą i rosnącą komórkę. Zobacz walkthrough <b>Telescoping</b>.</p>',
+        focus: null, apply: null
+      }
+    ];
+  }
+
+  function telescopingSteps() {
+    return [
+      {
+        id: 'source', title: 'Komórka, która się zwija i rośnie', kicker: 'Źródło',
+        lead: 'Ta sama pięciodrabinowa pętla, ale komórka arpeggio kurczy się z sześciu nut do jednej i z powrotem rośnie.',
+        body: 'W sekcji B „Knee Play 2” po sobie następują komórki 6, 4, 3, 2 i 1 nut, a potem 2, 3, 4 i 6. To ten sam materiał harmoniczny co w „On the Beach”, tylko z inną liczbą aktywnych stopni i innym konturem. W nagraniu każdy etap trwa kilka sekund i składa się z całych cykli pięciu drabin.',
+        html: '<div class="fact-grid">' +
+          '<div><span>Materiał</span><b>te same 5 drabin</b></div>' +
+          '<div><span>Zwinięcie</span><b>6 → 4 → 3 → 2 → 1</b></div>' +
+          '<div><span>Rozwinięcie</span><b>2 → 3 → 4 → 6</b></div>' +
+          '<div><span>Sterowanie</span><b>Shape + Start/Target</b></div>' +
+          '</div>' +
+          '<p class="small-note">W demonstracji każdy etap trwa jeden obieg pętli (5 taktów 4/4 = 20 beatów, ok. 8 s przy 152 BPM), a cały cykl ok. 71 s. W oryginale etapy są dłuższe, a powtórzeń jest więcej.</p>',
+        focus: null, apply: null
+      },
+      {
+        id: 'chords', title: 'Ta sama pętla pięciu drabin', kicker: 'Akord wejściowy',
+        lead: 'Materiał harmoniczny się nie zmienia — zmienia się tylko sposób, w jaki urządzenie przechodzi po drabinie.',
+        body: 'Klip wejściowy to znowu pięć bloków po cztery nuty, każdy po 4 beaty, w pętli 5 taktów 4/4. Dzięki temu wszystkie etapy ćwiczenia grają te same drabiny: ' + BEACH_CHORD_TEXT + '.',
+        html: '<p>Kliknij <b>Wstaw pięć drabin</b>, aby ustawić akordy, 152 BPM, metrum 4/4 i pętlę 5 taktów.</p>',
+        focus: 'rolls', apply: 'recipe', applyLabel: 'Wstaw pięć drabin', setup: BEACH_SETUP
+      },
+      {
+        id: 'params', title: 'Start: pełna komórka 6 nut', kicker: 'Parametry',
+        lead: 'Zaczynamy od najdłuższej komórki: UpDown dla A = 4 gra 0, 1, 2, 3, 2, 1.',
+        body: 'Parametry bazowe są takie same jak w „On the Beach”: tylko głos A, 1/8T, Gate 90%, Octaves 1, Start = Target = 4. W kolejnym kroku Start, Target i Shape będą zmieniać się automatycznie przy granicach obiegu, więc nie musisz ich przestawiać ręcznie.',
+        html: '<p>Kliknij <b>Ustaw parametry</b> i sprawdź w widoku Voice A, że wybrany jest UpDown, a w Process — Start = Target = 4.</p>',
+        focus: 'voiceA', apply: 'params', applyLabel: 'Ustaw parametry', params: BEACH_BASE_PARAMS
+      },
+      {
+        id: 'telescope', title: 'Zwijanie i rozwijanie komórki', kicker: 'Cykl',
+        lead: 'Jeden klik uruchamia dziewięcioobiegowy cykl: 6 → 4 → 3 → 2 → 1 → 2 → 3 → 4 → 6.',
+        body: 'Przy każdej granicy obiegu zmieniamy Shape oraz Start i Target (oba na tę samą wartość, żeby zmiana działała od razu, bez czekania na proces addytywny). Gdy Shape to Up, malejąca liczba aktywnych stopni skraca komórkę: 4 nuty to 0,1,2,3, 3 nuty to 0,1,2, 2 nuty to 0,1, a 1 nuta to powtarzane 0. Potem ten sam mechanizm w drugą stronę przywraca pełne arpeggio. To dokładnie zachowanie sekcji B, bez dodawania nowego trybu do urządzenia.',
+        html: '<p>Kliknij <b>Zagraj cykl 6→4→3→2→1→2→3→4→6</b>. Odtwarzanie wystartuje od pełnej komórki, a przy granicach obiegów będą zmieniać się Start, Target i Shape. Zatrzymaj przyciskiem Stop lub CC123 · Panic.</p>' +
+          '<p class="small-note">Kolejne etapy: ' + TELESCOPING_SEQUENCE_TEXT + '.</p>',
+        focus: 'rolls', apply: 'telescope', applyLabel: 'Zagraj cykl 6→4→3→2→1→2→3→4→6', setup: TELESCOPING_DEMO
+      },
+      {
+        id: 'live', title: 'Telescoping w Live', kicker: 'Praca w Live',
+        lead: 'W Live ten cykl robi się automatyzacją dwóch parametrów urządzenia.',
+        body: 'Ustaw klip z pięcioma drabinami i parametry bazowe (1/8T, Gate 90%, Octaves 1, tylko A). Na ścieżce urządzenia nagraj automatyzację Start i Target (oba parametry na tę samą wartość: 4 → 3 → 2 → 1 → 2 → 3 → 4) oraz A Shape: UpDown na początku i końcu, Up w środku. Przełączaj wartości przy granicach fraz. W oryginalnej sekcji B każdy etap obejmuje wiele powtórzeń pięciu drabin; skróć lub wydłuż automatyzację według potrzeb.',
+        html: '<div class="fact-grid">' +
+          '<div><span>Cykl</span><b>6 → 4 → 3 → 2 → 1 → 2 → 3 → 4 → 6</b></div>' +
+          '<div><span>Start = Target</span><b>4 → 3 → 2 → 1 → 2 → 3 → 4</b></div>' +
+          '<div><span>Shape</span><b>UpDown → Up → UpDown</b></div>' +
+          '<div><span>Rytm / pętla</span><b>1/8T · Gate 90% · 5 taktów 4/4</b></div>' +
+          '</div>' +
+          '<p class="small-note">Kolejne etapy: ' + TELESCOPING_SEQUENCE_TEXT + '.</p>',
+        focus: null, apply: null
+      }
+    ];
+  }
+
+  var BEACH_INTRO = 'Dwa walkthroughy z sekcji B „Knee Play 2” (Einstein on the Beach): pięć czteronutowych drabin oraz teleskopowe zwijanie i rozwijanie komórki arpeggio.';
+
+  var BEACH_WALKS = [
+    {
+      id: 'beach-on-the-beach', kind: 'beach', title: 'On the Beach',
+      short: 'On the Beach · Knee Play 2', piece: 'Knee Play 2 · sekcja B',
+      subtitle: 'pięć czteronutowych drabin w cyklu', tag: '5 drabin',
+      bpm: 152, meter: '4/4', stepsCount: 5, views: ['rolls', 'process', 'voiceA'],
+      intro: 'Pięć czteronutowych drabin arpeggio powtarzanych w cyklu: C–F–A♭–C, C♯–F–A♭–C♯, C♯–E–A–C♯, D♯–F♯–A–B, B–E–G♯–B.',
+      steps: onTheBeachSteps()
+    },
+    {
+      id: 'beach-telescoping', kind: 'beach', title: 'Telescoping',
+      short: 'Telescoping · Knee Play 2', piece: 'Knee Play 2 · sekcja B',
+      subtitle: 'zwijanie i rozwijanie komórki 6→4→3→2→1→2→3→4→6', tag: 'teleskop',
+      bpm: 152, meter: '4/4', stepsCount: 5, views: ['rolls', 'process', 'voiceA'],
+      intro: 'Ta sama pięciodrabinowa pętla, na której komórka arpeggio zwija się z 6 nut do 1 i z powrotem rośnie.',
+      steps: telescopingSteps()
+    }
+  ];
+
   // Podstawy — krótki walkthrough po interfejsie.
   var BASICS_DEMO = {
     params: fullParams({ octaves: 2, startnotes: 2, targetnotes: 6, evolvebars: 2, driftbars: 2, driftsteps: 1, arate: 2, aratemode: 0, ashape: 0, agate: 75, brate: 2, bratemode: 0, bshape: 2, bgate: 70 }),
@@ -431,6 +615,8 @@
     });
   });
 
+  BEACH_WALKS.forEach(function (w) { WALKTHROUGHS.push(w); });
+
   var RULES = [
     {
       id: 'start-stop', title: 'Start procesu i zbieranie akordu',
@@ -488,8 +674,9 @@
 
   var DATA = {
     info: INFO, views: VIEWS, recipes: GLASS_RECIPES,
-    walkthroughs: WALKTHROUGHS, glassIntro: GLASS_INTRO, rules: RULES, shapeRows: shapeRows(),
-    device: DEVICE, basicsDemo: BASICS_DEMO
+    walkthroughs: WALKTHROUGHS, glassIntro: GLASS_INTRO, beachWalks: BEACH_WALKS,
+    beachIntro: BEACH_INTRO, telescopingStages: TELESCOPING_STAGES, telescopingDemo: TELESCOPING_DEMO,
+    rules: RULES, shapeRows: shapeRows(), device: DEVICE, basicsDemo: BASICS_DEMO
   };
   DATA.recipeById = {};
   GLASS_RECIPES.forEach(function (r) { DATA.recipeById[r.id] = r; });

@@ -3,6 +3,7 @@
  *  - timeline.js: render klipu, pętle, zmiany akordu, Block, Runner vs render,
  *  - content.js: 22 kontrolki, geometria urządzenia, 5 przepisów Glass,
  *  - przebiegi Glass: niepuste, różne, o zadanych parametrach,
+ *  - sekcja B Knee Play 2: On the Beach (5 czteronutowych drabin) i Telescoping (9 etapów),
  *  - treść niezależna od plików na dysku i wolna od presetów.
  * Uruchomienie: node test_metamorphosis_web.js
  */
@@ -241,6 +242,74 @@ test('pięć przepisów: niepuste, różne przebiegi, poprawne głosy i parametr
   });
 });
 
+console.log('\nTimeline — sekcja B: Einstein on the Beach (Knee Play 2)');
+test('On the Beach: pięć czteronutowych drabin i pełna komórka UpDown', () => {
+  const w = C.walkById['beach-on-the-beach'];
+  assert(w && w.kind === 'beach' && w.steps.length === 5, 'walkthrough On the Beach');
+  assert.deepStrictEqual(w.steps.map(s => s.id), ['source', 'chords', 'params', 'play', 'live']);
+  const setup = w.steps[1].setup;
+  assert.strictEqual(setup.bpm, 152);
+  assert.strictEqual(setup.meter, '4/4');
+  assert.strictEqual(setup.beatsPerBar, 4);
+  assert.strictEqual(setup.loopBars, 5);
+  assert.strictEqual(setup.notes.length, 20);
+  const ladder = [[60, 65, 68, 72], [61, 65, 68, 73], [61, 64, 69, 73], [63, 66, 69, 71], [59, 64, 68, 71]];
+  ladder.forEach((pitches, i) => {
+    const block = setup.notes.filter(n => Math.abs(n.start - i * 4) < 1e-9);
+    assert.deepStrictEqual(block.map(n => n.pitch), pitches, 'drabina ' + i);
+    assert(block.every(n => n.duration === 4), 'każda drabina trwa 4 beaty');
+  });
+  const p = w.steps[2].params;
+  assert.strictEqual(p.bon, 0);
+  assert.strictEqual(p.octaves, 1);
+  assert.strictEqual(p.startnotes, 4);
+  assert.strictEqual(p.targetnotes, 4);
+  assert.strictEqual(p.arate, 2);
+  assert.strictEqual(p.aratemode, 1);
+  assert.strictEqual(p.ashape, 2);
+  assert.strictEqual(p.agate, 90);
+  const res = T.render({ params: p, bpm: setup.bpm, beatsPerBar: setup.beatsPerBar, notes: setup.notes, clipBars: setup.loopBars, loops: 1 });
+  assert.strictEqual(res.events.length, 60, '5 drabin × 12 nut = 60 zdarzeń na obieg');
+  assert(res.events.every(e => e.voice === 'A'), 'tylko głos A');
+  ladder.forEach((pitches, c) => {
+    const cell = [pitches[0], pitches[1], pitches[2], pitches[3], pitches[2], pitches[1]];
+    const expected = cell.concat(cell);
+    assert.deepStrictEqual(res.events.slice(c * 12, c * 12 + 12).map(e => e.pitch), expected, 'dwie komórki akordu ' + c);
+  });
+  assert.strictEqual(w.steps[3].apply, 'recipe+play');
+  assert.strictEqual(w.steps[3].setup.params.targetnotes, 4);
+});
+
+test('Telescoping: dziewięć etapów 6→4→3→2→1→2→3→4→6', () => {
+  const w = C.walkById['beach-telescoping'];
+  assert(w && w.kind === 'beach' && w.steps.length === 5, 'walkthrough Telescoping');
+  assert.deepStrictEqual(w.steps.map(s => s.id), ['source', 'chords', 'params', 'telescope', 'live']);
+  assert.strictEqual(w.steps[3].apply, 'telescope');
+  const stages = C.telescopingStages;
+  assert.strictEqual(stages.length, 9);
+  assert.deepStrictEqual(stages.map(s => s.target), [4, 4, 3, 2, 1, 2, 3, 4, 4]);
+  assert.deepStrictEqual(stages.map(s => s.shape), [2, 0, 0, 0, 0, 0, 0, 0, 2]);
+  assert.deepStrictEqual(stages.map(s => s.label), ['6 nut', '4 nuty', '3 nuty', '2 nuty', '1 nuta', '2 nuty', '3 nuty', '4 nuty', '6 nut']);
+  assert.strictEqual(C.telescopingDemo.stages, stages);
+  const setup = w.steps[3].setup;
+  assert.strictEqual(setup.bpm, 152);
+  assert.strictEqual(setup.meter, '4/4');
+  assert.strictEqual(setup.loopBars, 5);
+  assert.strictEqual(setup.notes.length, 20);
+  const ladder = [[60, 65, 68, 72], [61, 65, 68, 73], [61, 64, 69, 73], [63, 66, 69, 71], [59, 64, 68, 71]];
+  const base = w.steps[2].params;
+  stages.forEach((st, si) => {
+    const p = Object.assign({}, base, { startnotes: st.target, targetnotes: st.target, ashape: st.shape });
+    const res = T.render({ params: p, bpm: setup.bpm, beatsPerBar: setup.beatsPerBar, notes: setup.notes, clipBars: setup.loopBars, loops: 1 });
+    assert.strictEqual(res.events.length, 60, 'etap ' + si + ': 60 zdarzeń');
+    assert(res.events.every(e => e.voice === 'A'), 'etap ' + si + ': tylko A');
+    ladder.forEach((pitches, c) => {
+      const expected = Array.from({ length: 12 }, (_, k) => pitches[st.cell[k % st.cell.length]]);
+      assert.deepStrictEqual(res.events.slice(c * 12, c * 12 + 12).map(e => e.pitch), expected, 'etap ' + si + ', akord ' + c);
+    });
+  });
+});
+
 console.log('\nTreść i geometria');
 test('22 parametry: Info View, widok i geometria wewnątrz 761×168', () => {
   assert.strictEqual(M.PARAMS.length, 22);
@@ -267,8 +336,8 @@ test('22 parametry: Info View, widok i geometria wewnątrz 761×168', () => {
   assert(a[0] === b[0] && a[2] === b[2] && a[1] + a[3] <= b[1], 'wiersze A/B powinny być rozłączne');
 });
 
-test('walkthrough: unikalne identyfikatory, poprawne cele, 6 przewodników', () => {
-  assert.strictEqual(C.walkthroughs.length, 6);
+test('walkthrough: unikalne identyfikatory, poprawne cele, 8 przewodników', () => {
+  assert.strictEqual(C.walkthroughs.length, 8);
   const ids = new Set();
   C.walkthroughs.forEach(w => {
     assert(!ids.has(w.id), 'duplikat walkthrough: ' + w.id); ids.add(w.id);
