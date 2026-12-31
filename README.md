@@ -173,17 +173,17 @@ Lewy well LCD (228×152) ma dwa płaskie widoki: `Ladder` (domyślny, drabina i 
 
 `Ladder` pokazuje kafle drabiny dopiero, gdy do urządzenia dociera MIDI (akord); bez akordu wyświetla ten sam placeholder `Hold a chord` co `Pattern`, a przy obu głosach wyłączonych `Voices off`.
 
-`Pattern` pokazuje okno **2 taktów** wg `beatsPerBar` z Live:
-- **idle:** deterministyczny podgląd od taktu 0 z bieżących parametrów i trzymanego akordu (bez akordu — `Hold a chord`, oba głosy wyłączone — `Voices off`);
-- **running:** okno `[beat − beatsPerBar, beat + beatsPerBar]` — lewa połowa to historia faktycznie wysłanych nut, prawa to reszta bieżącego taktu i następny takt jako półprzezroczysty ghost; playhead w środku.
+`Pattern` pokazuje okno **1 taktu** wg `beatsPerBar` z Live:
+- **idle:** deterministyczny podgląd od taktu 0 na 1 takt z bieżących parametrów i trzymanego akordu (bez akordu — `Hold a chord`, oba głosy wyłączone — `Voices off`);
+- **running:** okno `[beat − 0.5·beatsPerBar, beat + 0.5·beatsPerBar]` — lewa połowa to historia faktycznie wysłanych nut z ostatniego pół taktu, prawa to podgląd nadchodzącego pół taktu jako półprzezroczysty ghost; playhead w środku.
 
 Warstwy: bloki nut na osi MIDI pitch (auto-zakres z minimum 12 półtonów jak w docs), szerokość = Gate (`durationBeats`, min. 2 px), żółty A / cyjan B, alpha od velocity, akcent (`idx = 0`) jako jaśniejszy początek; kolejność nut (kontur) wynika z położenia bloków (bez łączenia ich liniami); dryf B widoczny na wspólnej osi. Tło wykresu jest jednolicie czarne (`live_lcd_bg`) na całej wysokości — bez pasma aktywnych stopni i bez etykiet taktów nad nutami; numer taktu jest tylko w stopce. W `Pattern` nie ma wiersza legendy — wykres zajmuje całą przestrzeń między nagłówkiem a stopką. W `Block` wszystkie nuty kroku (dolna para lub górny blok) są osobnymi zdarzeniami o tym samym `k` i `beat`, więc panel rysuje je jako stos bloków w tej samej kolumnie; znacznik Ladder podąża za pierwszą grywalną nutą kroku.
 
 Dane w `state <json>` (dotychczasowe pola bez zmian):
 - `lad` — aktualne wysokości drabiny (dane dla widoku Ladder; Pattern pozostawia jednolite tło),
 - `cyc` — `{ pre, len }`: liczba taktów dojścia do `Target` i długość cyklu w taktach (`null` gdy brak akordu lub oba głosy wyłączone); liczone wzorem O(1), bez symulowania taktów,
-- `tr` — historia `{a, b}`: tylko faktycznie wysłane nuty z okna ~2 taktów, przycinana w `sendDisplay`, czyszczona przy starcie/stopie/panic,
-- `pv` — podgląd `{a, b}`: w running od `nextA/nextB` do końca taktu po bieżącym, w idle od `k = 0` na 2 takty; przeliczany tylko po zmianie parametrów/akordu/taktu/`fireStep`.
+- `tr` — historia `{a, b}`: tylko faktycznie wysłane nuty z okna ostatniego pół taktu (maks. 384 pojedyncze nuty), przycinana w `sendDisplay`, czyszczona przy starcie/stopie/panic,
+- `pv` — podgląd `{a, b}`: w running od `nextA`/`nextB` przez nadchodzące pół taktu, w idle od `k = 0` na 1 takt; przeliczany tylko po zmianie parametrów/akordu/taktu/`fireStep`.
 
 Format zdarzenia: `[k, beat, pitch, durBeats, velocity, accentFlag, effA, ladderLen]` — po jednym zdarzeniu na każdą faktycznie wyemitowaną nutę (`Block` daje kilka zdarzeń z tym samym `k`/`beat`). Ewaluacja pojedynczego kroku siedzi w czystej funkcji `stepInfo(voice, k)` (te same pola co `docs/model.js: evaluateStep`): `notes` zawiera listę nut kroku (`idx`, `pitch`, `playable`, `velocity`, `accentApplied`), a pola `idx`, `pitch`, `velocity`, `accentApplied` na najwyższym poziomie opisują pierwszą nutę (dla zgodności); `playable` kroku jest prawdziwe, gdy grywalna jest choć jedna nuta. Z `stepInfo` korzysta zarówno `fireStep`, jak i podgląd. W running `state` jest wysyłany co ~40 ms (płynniejszy playhead), poza grą co 120 ms.
 
@@ -318,6 +318,6 @@ python "$env:USERPROFILE\.config\opencode\skills\max-for-live-design-principles\
 - Jitter ±6 ms (Task 4 ms) — prototyp, nie sample-accurate; przy szybkich triolach (np. `1/32T`) 4 ms tick jest proporcjonalnie większym krokiem względem długości nuty.
 - `Evolve` i `Drift Bars` liczą takty wg metrum Live (dla 6/8 `beatsPerBar = 3`).
 - Kształty `Trill`, `Wave`, `Rock`, `Pedal` i `Fifth` używają tylko wybranych stopni aktywnej drabiny (świadome skupienie na fakturze Glassa), a `Block` przy `A>5` pomija stopnie między dolną parą a górnym blokiem; nie należy tego traktować jako błędu procesu addytywnego.
-- `Block` zwiększa gęstość nut (2–3 nuty na krok) i zdarzeń w panelu Pattern (limit historii 192 zdarzenia dotyczy pojedynczych nut, nie kroków).
+- `Block` zwiększa gęstość nut (2–3 nuty na krok) i zdarzeń w panelu Pattern (limit historii 384 zdarzenia dotyczy pojedynczych nut, nie kroków).
 - Presety `.adv` odwołują się ścieżką względną do `Presets/MIDI Effects/Max MIDI Effect/Metamorphosis/Metamorphosis.amxd` w User Library; po zmianie położenia/nazwy folderu urządzenia uruchom ponownie `python build_presets.py --install` (albo popraw `--user-library`). Zmiana schematu parametrów w `build_device.py` wymaga odświeżenia `presets/_template.adv.tmpl` z Live; test presetów wykryje rozjazd nazw, zakresów lub enumów.
 - Format `.amxd`: legacy `ampf/ptch` (Max 7+), sprawdzony w Live 12.4.17 Suite.

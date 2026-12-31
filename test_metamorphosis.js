@@ -330,8 +330,8 @@ test('Pattern state: trace = actually fired steps, trimmed to the window; previe
   // total notes fired = nextA + nextB (all playable)
   const ons = midi.filter(m => m.length === 3 && (m[0] & 0xF0) === 0x90 && m[2] > 0).length;
   eq(ons, sb.nextA + sb.nextB);
-  // trace: exactly events inside the window [beat - beatsPerBar, ...], same fields as stepInfo
-  const winStart = st.beat - st.beatsPerBar;
+  // trace: exactly events inside the 1-bar window [beat - half bar, ...], same fields as stepInfo
+  const winStart = st.beat - st.beatsPerBar / 2;
   function expectedTrace(voice, nextK) {
     const out = [];
     for (let k = 0; k < nextK; k++) {
@@ -341,15 +341,15 @@ test('Pattern state: trace = actually fired steps, trimmed to the window; previe
     return out;
   }
   const exA = expectedTrace('A', sb.nextA), exB = expectedTrace('B', sb.nextB);
-  assert(exA.length >= 6 && exA.length < 16, 'A trace is trimmed history, got ' + exA.length);
+  assert(exA.length >= 2 && exA.length < 12, 'A trace is trimmed history, got ' + exA.length);
   eq(st.tr.a, exA, 'A trace mismatch');
   eq(st.tr.b, exB, 'B trace mismatch');
-  // preview: starts at the next scheduler step and runs to the end of the next bar
+  // preview: starts at the next scheduler step and covers the half-bar future half
   function expectedPreview(voice, nextK) {
     const out = [];
     const first = sb.stepInfo(voice, nextK);
     if (!first) return out;
-    const horizon = (st.bar + 2) * st.beatsPerBar;
+    const horizon = (st.bar + 1.5) * st.beatsPerBar;
     for (let k = nextK; k * first.stepBeats < horizon - 1e-9; k++) {
       const info = sb.stepInfo(voice, k);
       if (info && info.playable) out.push(compactOf(info));
@@ -384,7 +384,7 @@ test('Pattern state: panic clears trace/preview; voice off hides its steps; para
   eq([st.running, st.tr.a.length, st.tr.b.length, st.pv.a.length, st.pv.b.length, st.k],
      [0, 0, 0, 0, 0, 0]);
 });
-test('Pattern idle preview: deterministic 2 bars from held chord when not running', () => {
+test('Pattern idle preview: deterministic 1 bar from held chord when not running', () => {
   const { sb, display } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, driftbars: 0, driftsteps: 1,
     aon: 1, arate: 2, ashape: 0, aphase: 0, agate: 70, aoct: 0,
@@ -394,10 +394,10 @@ test('Pattern idle preview: deterministic 2 bars from held chord when not runnin
   const st = lastState(display);
   eq([st.running, st.k, st.bar], [0, 2, 0]);
   eq(st.tr.a.length + st.tr.b.length, 0, 'idle has no history');
-  eq(st.pv.a.length, 16, 'A 1/8 over 2 bars -> 16 steps');
+  eq(st.pv.a.length, 8, 'A 1/8 over 1 bar -> 8 steps');
   eq(st.pv.a.slice(0, 4).map(e => e[2]), [60, 64, 60, 64]);
   eq([st.pv.b.length, st.pv.b[0][2], st.pv.b[1][2], st.pv.b[0][0], st.pv.b[st.pv.b.length - 1][0]],
-     [32, 60, 64, 0, 31], 'B 1/16 over 2 bars -> 32 steps, horizon excludes beat 8');
+     [16, 60, 64, 0, 15], 'B 1/16 over 1 bar -> 16 steps, horizon excludes beat 4');
 });
 test('Pattern idle preview: Triplet and Dotted rates shorten/extend steps and Gate', () => {
   const { sb, display } = loadEngine();
@@ -408,12 +408,12 @@ test('Pattern idle preview: Triplet and Dotted rates shorten/extend steps and Ga
   sb.ashape(0);
   const st = lastState(display);
   eq([st.aRate, st.bRate, st.aRateMode, st.bRateMode], ['1/8T', '1/8.', 'Triplet', 'Dotted']);
-  eq(st.pv.a.length, 24, 'A 1/8T (1/3 beat) over 8 beats -> 24 steps');
-  eq(st.pv.b.length, 11, 'B 1/8. (3/4 beat) over 8 beats -> 11 steps');
+  eq(st.pv.a.length, 12, 'A 1/8T (1/3 beat) over 4 beats -> 12 steps');
+  eq(st.pv.b.length, 6, 'B 1/8. (3/4 beat) over 4 beats -> 6 steps');
   eq([st.pv.a[0][1], round4(st.pv.a[0][3]), st.pv.b[0][1], round4(st.pv.b[0][3])],
      [0, 0.3333, 0, 0.375], 'beats/durations follow effective rate; Gate 50% on dotted B');
-  eq([st.pv.a[st.pv.a.length - 1][0], round4(st.pv.a[st.pv.a.length - 1][1])], [23, 7.6667]);
-  eq([st.pv.b[st.pv.b.length - 1][0], round4(st.pv.b[st.pv.b.length - 1][1])], [10, 7.5]);
+  eq([st.pv.a[st.pv.a.length - 1][0], round4(st.pv.a[st.pv.a.length - 1][1])], [11, 3.6667]);
+  eq([st.pv.b[st.pv.b.length - 1][0], round4(st.pv.b[st.pv.b.length - 1][1])], [5, 3.75]);
 });
 test('scheduler: Triplet A + Dotted B run independently with exact effective step lengths', () => {
   const { sb, midi } = loadEngine();

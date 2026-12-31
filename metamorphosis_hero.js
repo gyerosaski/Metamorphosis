@@ -37,8 +37,9 @@ var HEADER_RULE_Y = 30.5;
 // The Ladder view intentionally has no summary text under the tiles — values live
 // in the native controls.
 var LAD = { x0: 10.0, x1: 218.0, blockY: 66.0, blockH: 30.0 };
-// Pattern geometry (local px).
+// Pattern geometry (local px): 1-bar time window, idle starts at bar 0.
 var PAT = { x0: 10.0, x1: 218.0, top: 35.0, bottom: 124.0 };
+var PATTERN_BARS = 1;
 var RULE_Y = 131.5;
 var FOOT_DOT_Y = 140.5;
 var FOOT_Y = 143.5;
@@ -346,8 +347,9 @@ function drawPatternBody() {
   if (!(bpb > 0)) bpb = 4;
   var running = !!S.running;
   var beatNow = running ? (Number(S.beat) || 0) : 0;
-  var xStart = running ? (beatNow - bpb) : 0;
-  var xEnd = running ? (beatNow + bpb) : (2 * bpb);
+  var halfSpan = (PATTERN_BARS / 2) * bpb;
+  var xStart = running ? (beatNow - halfSpan) : 0;
+  var xEnd = running ? (beatNow + halfSpan) : (PATTERN_BARS * bpb);
   var xOf = function (beat) { return x0 + ((beat - xStart) / (xEnd - xStart)) * plotW; };
 
   var histA = collectEvents(S.tr && S.tr.a, xStart, xEnd);

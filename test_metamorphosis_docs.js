@@ -538,7 +538,7 @@ test('state trace/preview match model evaluateStep and simulator stream', () => 
   const st = JSON.parse(engine.display[engine.display.length - 1][1]);
   const round4 = v => Math.round(v * 10000) / 10000;
   const bpb = 4;
-  const winStart = st.beat - bpb;
+  const winStart = st.beat - bpb / 2;
   assert.strictEqual(st.beat, 18.95);
   assert.strictEqual(st.bar, 4);
   assert.deepStrictEqual(st.lad, M.buildLadder(chord, P0.octaves));
@@ -554,12 +554,12 @@ test('state trace/preview match model evaluateStep and simulator stream', () => 
   }
   assert.deepStrictEqual(st.tr.a, traceFromModel('A'), 'trace A vs simulator');
   assert.deepStrictEqual(st.tr.b, traceFromModel('B'), 'trace B vs simulator');
-  assert(st.tr.a.length > 4 && st.tr.a.length < 20, 'A trace is a trimmed window, got ' + st.tr.a.length);
+  assert(st.tr.a.length > 1 && st.tr.a.length < 12, 'A trace is a trimmed half-bar window, got ' + st.tr.a.length);
   function previewFromModel(voice, nextK) {
     const out = [];
     const stepBeats = M.rateBeats(P0[voice === 'A' ? 'arate' : 'brate'],
       P0[voice === 'A' ? 'aratemode' : 'bratemode']);
-    const horizon = (st.bar + 2) * st.beatsPerBar; // preview covers the whole visible window
+    const horizon = (st.bar + 1.5) * st.beatsPerBar; // preview covers the 1-bar visible window
     for (let k = nextK; k * stepBeats < horizon - 1e-9; k++) {
       const info = M.evaluateStep(P0, chord, voice, k, song.bpm, 4);
       if (info && info.playable) {
@@ -603,7 +603,7 @@ test('Block: engine and documentation model agree on multi-note trace, preview a
   sb.agate(P.agate); // force snapshot
   const st = JSON.parse(engine.display[engine.display.length - 1][1]);
   const round4 = v => Math.round(v * 10000) / 10000;
-  const winStart = st.beat - 4;
+  const winStart = st.beat - 2;
   function traceFromModel(voice) {
     const out = [];
     for (const m of modelOns) {
@@ -623,7 +623,7 @@ test('Block: engine and documentation model agree on multi-note trace, preview a
   function previewFromModel(voice, nextK) {
     const out = [];
     const stepBeats = M.rateBeats(P[voice === 'A' ? 'arate' : 'brate'], P[voice === 'A' ? 'aratemode' : 'bratemode']);
-    const horizon = (st.bar + 2) * st.beatsPerBar;
+    const horizon = (st.bar + 1.5) * st.beatsPerBar;
     for (let k = nextK; k * stepBeats < horizon - 1e-9; k++) {
       const info = M.evaluateStep(P, chord, voice, k, song.bpm, 4);
       for (const n of info.notes) {

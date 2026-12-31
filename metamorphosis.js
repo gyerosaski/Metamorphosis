@@ -44,7 +44,9 @@ var lastDisplayKey = "";
 
 // Panel Pattern: historia faktycznie zagranych krokow + deterministyczny podglad.
 // Format zdarzenia: [k, beat, pitch, durBeats, velocity, accentFlag, effA, ladderLen]
-var HISTORY_BARS = 2;
+var PATTERN_BARS = 1;
+var PATTERN_HALF_BARS = PATTERN_BARS / 2;
+var TRACE_EVENT_LIMIT = 384;
 var traceA = [], traceB = [];
 var previewA = [], previewB = [];
 var previewDirty = true, previewRunning = -1, previewBar = -1;
@@ -498,7 +500,7 @@ function trimTrace(list, windowStartBeat) {
   var i = 0;
   while (i < list.length && (list[i][1] + list[i][3]) < windowStartBeat - 0.001) i++;
   if (i > 0) list.splice(0, i);
-  while (list.length > 192) list.shift();
+  while (list.length > TRACE_EVENT_LIMIT) list.shift();
 }
 
 function buildPreviewVoice(voice, k0, horizon, out) {
@@ -523,7 +525,9 @@ function buildPreviewVoice(voice, k0, horizon, out) {
 function rebuildPreview(barNow) {
   previewA = [];
   previewB = [];
-  var horizon = running ? (barNow + 2) * beatsPerBar : (HISTORY_BARS * beatsPerBar);
+  var horizon = running
+    ? (barNow + PATTERN_HALF_BARS + 1) * beatsPerBar
+    : (PATTERN_BARS * beatsPerBar);
   buildPreviewVoice("A", running ? nextA : 0, horizon, previewA);
   buildPreviewVoice("B", running ? nextB : 0, horizon, previewB);
   previewDirty = false;
@@ -653,9 +657,9 @@ function sendDisplay(force) {
   var effA = k ? Math.min(k, nomA) : nomA;
   var drift = driftAtBar(bar);
 
-  // historia: tylko zdarzenia, ktorych koniec wpada w okno [beat - bpb, ...]
+  // historia: tylko zdarzenia, ktorych koniec wpada w okno [beat - 0.5 taktu, ...]
   if (running) {
-    var winStart = beat - beatsPerBar;
+    var winStart = beat - PATTERN_HALF_BARS * beatsPerBar;
     trimTrace(traceA, winStart);
     trimTrace(traceB, winStart);
   }
