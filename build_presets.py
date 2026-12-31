@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate and install native Ableton Live .adv presets for Metamorphosis.
 
-Usage (from the repository root or this folder):
-    python build_presets.py                 # rebuild devices/Metamorphosis/presets/*.adv
+Usage (from this repository root):
+    python build_presets.py                 # rebuild presets/*.adv
     python build_presets.py --check         # verify generated files match presets.json
     python build_presets.py --install       # rebuild and copy to Live User Library
     python build_presets.py --user-library "D:/Ableton/User Library"

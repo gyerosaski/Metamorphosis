@@ -19,7 +19,7 @@ Process + Output, Voice A, Voice B (all 22 parameters always visible, no pages).
 
 Uruchomienie (z dowolnego katalogu):
     python build_device.py
-Wynik (obok skryptu, devices/Metamorphosis/):
+Wynik (obok skryptu, w katalogu repo Metamorphosis):
     Metamorphosis.amxd  oraz  Metamorphosis.maxpat
 """
 import json

@@ -2,7 +2,7 @@
 /*
  * Headless tests for Metamorphosis (Max js engine in metamorphosis.js).
  * Runs the real Max JS source in a Node vm with tiny Task/LiveAPI/outlet stubs.
- * Usage: node test_metamorphosis.js   (or: python tools/test_all.py Metamorphosis)
+ * Usage: node test_metamorphosis.js   (from the Metamorphosis repo root)
  */
 'use strict';
 const fs = require('fs');

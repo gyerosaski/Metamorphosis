@@ -1,6 +1,6 @@
 # Metamorphosis — Max for Live device
 
-> Folder device'a: `devices/Metamorphosis/`. Konwencje całego repo (nowe device'y, build/testy): [`../../README.md`](../../README.md).
+> Repozytorium device'a: [`gyerosaski/Metamorphosis`](https://github.com/gyerosaski/Metamorphosis). W hubie [`m4l-devices`](https://github.com/gyerosaski/m4l-devices) ten folder jest submodułem `devices/Metamorphosis`; wspólne konwencje (nowe device'y, build/testy): [README huba](https://github.com/gyerosaski/m4l-devices#readme).
 
 **Metamorphosis** to arpeggiator MIDI (Max for Live MIDI Effect) inspirowany procesami addytywnymi i fazowymi Philipa Glassa. Z trzymanego akordu buduje drabinę wysokości, stopniowo dodaje lub odejmuje aktywne nuty i prowadzi dwa niezależne głosy A/B, z których głos B może dryfować fazowo względem A. Każdy głos ma 12 kształtów konturu (`Shape`): sześć klasycznych oraz sześć dodanych na podstawie analizy nagrań *Metamorphosis* — w tym wielodźwiękowy `Block`.
 
@@ -42,7 +42,7 @@ Wymagania: Ableton Live 12 Suite (Max for Live). Do builda: Python 3; do testów
 
 ## Instalacja i użycie
 
-1. W Live: **Places → Add Folder** i wskaż folder `D:\repozytoria\m4l-devices\devices\Metamorphosis` (albo skopiuj `.amxd` + oba pliki `.js` do własnego folderu w `User Library`).
+1. W Live: **Places → Add Folder** i wskaż folder repo `Metamorphosis` (w hubie: `D:\repozytoria\m4l-devices\devices\Metamorphosis`; albo skopiuj `.amxd` + oba pliki `.js` do własnego folderu w `User Library`).
 2. Przeciągnij **`Metamorphosis.amxd`** na ścieżkę **MIDI** (to MIDI Effect — musi stać **przed** instrumentem, np. Drift).
 3. Wgraj akord lub pad MIDI do slotu i odpal klip. Trzymany akord uruchamia proces; zmiana akordu nie resetuje fazy ani licznika taktów.
 4. Ustaw parametry w urządzeniu (albo automatyzuj je w Live). Wartości zapisują się w Secie i presetach.
@@ -84,7 +84,7 @@ Uwagi:
 - Bank pokrywa wszystkie 12 kształtów `Shape`, wszystkie 3 tryby `Rate Mode` (Straight/Triplet/Dotted), dryf fazy, proces addytywny/subtrakcyjny, `Block` oraz akcent tylko na indeksie 0 (`Accent` nie trafia do pozostałych nut bloku).
 
 ```powershell
-# z katalogu devices/Metamorphosis lub repo
+# z katalogu repo Metamorphosis
 python build_presets.py                 # generuje presets/*.adv z presets.json
 python build_presets.py --check         # sprawdza, czy pliki .adv są aktualne (bajt w bajt)
 python build_presets.py --install       # generuje i kopiuje 12 .adv do User Library obok .amxd
@@ -286,14 +286,16 @@ Każda kontrolka ma polski tytuł (`annotation_name`, pogrubiona pierwsza linia)
 ## Build, testy i audyt
 
 ```powershell
-# z katalogu repo m4l-devices
-python tools/build_all.py Metamorphosis    # przebudowuje Metamorphosis.amxd/.maxpat + walidacja
-python tools/test_all.py Metamorphosis     # testy headless: 3 pliki Node (silnik, model docs, presety .adv)
-# bezpośrednio w folderze device'a:
+# w katalogu repo Metamorphosis
 python build_device.py
 python build_presets.py --check
 node test_metamorphosis.js
+node test_metamorphosis_docs.js
 node test_metamorphosis_presets.js
+
+# w hubie m4l-devices (zainicjowane submoduły):
+python tools/build_all.py Metamorphosis    # przebudowuje Metamorphosis.amxd/.maxpat + walidacja
+python tools/test_all.py Metamorphosis     # testy headless: 3 pliki Node (silnik, model docs, presety .adv)
 ```
 
 `build_device.py` działa z dowolnego katalogu, pisze wyłącznie obok siebie (`Path(__file__).resolve().parent`) i przed zapisem waliduje: unikalne id, poprawność patchline'ów (istnienie boxów i indeksów inlet/outlet), hero `v8ui` jako pierwszy box z `background 1`/`ignoreclick 1`, brak `jsui`, 22 parametry w stałej kolejności (ukryte parametry zakładek widoku z `parameter_invisible: 1` nie są liczone), 2 płaskie zakładki widoku z polskim Info View, radio-logiką i routingiem do hero, polskie `annotation_name` + `annotation` na każdej kontrolce, brak `hint`, brak stałych kolorów (wszystkie atrybuty kolorów mają dynamiczne wyrażenia `themecolor.live_*`), neutralne łuki górnego rzędu (Process/Output połączone, bez nagłówków), równy grid 15 px i szerokość 761 px, akcenty A/B (`live_lcd_control_fg` / `live_lcd_control_fg_alt`; chroma/status na neutralnych szarościach `live_lcd_title`/`live_lcd_control_fg_zombie`), 6 separatorów `live.line` z dynamicznymi kolorami (3 poziome + 2 pionowe paski głosów + neutralny `sep_process_output` 1×45 px między Process a Output), ukryte zakładki widoku bez własnej ramki fokusa (`focusbordercolor` = `live_lcd_bg`), zgodność obu `Rate` (5 wartości bazowych), `Rate Mode` (3 stany, domyślnie Straight) oraz oba menu `Shape` (12 opcji `SHAPE_OPTIONS`, domyślnie A=Up, B=UpDown). Chunk `.amxd` to `mmmm` (MIDI Effect); `aaaa` spowodowałoby załadowanie jako Audio Effect za instrumentem.
@@ -307,7 +309,7 @@ Testy `test_metamorphosis.js` uruchamiają prawdziwy `metamorphosis.js` w `vm` N
 Audyt stylu (opcjonalnie, jeśli skill jest zainstalowany):
 
 ```powershell
-python "$env:USERPROFILE\.config\opencode\skills\max-for-live-design-principles\scripts\audit_amxd.py" devices\Metamorphosis\Metamorphosis.amxd --native-first
+python "$env:USERPROFILE\.config\opencode\skills\max-for-live-design-principles\scripts\audit_amxd.py" Metamorphosis.amxd --native-first
 ```
 
 ## Ograniczenia
