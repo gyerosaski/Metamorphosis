@@ -8,10 +8,11 @@ Native-first UI for Live 12:
 - LCD chrome/status that would collide with Voice A yellow (active view tab
   label, Run status, bar counter) uses neutral LCD greys instead
   (live_lcd_title / live_lcd_control_fg_zombie),
-- one read-only v8ui hero (metamorphosis_hero.js) drawing only the Ladder/Pattern
+- one read-only v8ui hero (metamorphosis_hero.js) drawing only the Pattern/Ladder
   LCD well with max.getcolor() live theme tokens,
-- flat, non-parameter Ladder/Pattern view buttons (the active tab gets a persistent
-  frame drawn by the hero; Live's focus border is disabled),
+- flat, non-parameter Pattern/Ladder view buttons with Pattern active by default
+  (the active tab gets a persistent frame drawn by the hero; Live's focus border
+  is disabled),
 - English UI text and Polish Info View annotations on every control.
 
 Layout: hero on the left (228x152), three control bands on the right:
@@ -497,7 +498,7 @@ class Patcher:
         # UI-only radio tab: live.text needs parameter_enable=1 for its on-state to
         # update from messages (verified in Live 12.4.17), but Parameter Visibility
         # Hidden (parameter_invisible inside valueof) keeps it out of Live's 22 params.
-        is_ladder = (bid == "view_ladder")
+        is_pattern = (bid == "view_pattern")
         sa = {
             "valueof": {
                 "parameter_longname": "View " + text,
@@ -506,8 +507,8 @@ class Patcher:
                 "parameter_mmin": 0.0,
                 "parameter_mmax": 1.0,
                 "parameter_initial_enable": 1,
-                "parameter_initial": [1 if is_ladder else 0],
-                "parameter_order": 22 if is_ladder else 23,
+                "parameter_initial": [1 if is_pattern else 0],
+                "parameter_order": 22 if is_pattern else 23,
                 "parameter_modmode": 0,
                 "parameter_unitstyle": 0.0,
                 "parameter_enum": ["Off", "On"],
@@ -673,13 +674,13 @@ def build() -> dict:
     p.live_line("bar_voice_b", [241.0, 113.0, 2.0, 45.0], 0,
                 "live_lcd_control_fg_alt", ACCENTS["B"][1], 2.0)
 
-    # 5) Flat, non-parameter Ladder / Pattern radio tabs in the hero header.
+    # 5) Flat, non-parameter Pattern / Ladder radio tabs in the hero header.
     #    They are live.text toggles (mode 1): the active one turns its label to
     #    the neutral bright LCD title and gets a hero-drawn frame; the inactive
     #    one stays dim neutral. Clicking the active tab again restores its
-    #    on-state instead of leaving both tabs off.
-    p.view_button("view_ladder", "Ladder", [16.0, 14.0, 56.0, 18.0], "viewladder")
-    p.view_button("view_pattern", "Pattern", [76.0, 14.0, 56.0, 18.0], "viewpattern")
+    #    on-state instead of leaving both tabs off. Pattern is left and default.
+    p.view_button("view_pattern", "Pattern", [16.0, 14.0, 56.0, 18.0], "viewpattern")
+    p.view_button("view_ladder", "Ladder", [76.0, 14.0, 56.0, 18.0], "viewladder")
     prep_ladder = p.prepend("viewladder")
     prep_pattern = p.prepend("viewpattern")
     sel_ladder = p.newobj("select 0 1", [640.0, 640.0, 90.0, 20.0], 1, 2, ["", ""], "sel_view_ladder")
@@ -688,8 +689,8 @@ def build() -> dict:
     msg_ladder_other_off = p.message("set 0", fid="msg_view_pattern_off")
     msg_pattern_restore = p.message("set 1", fid="msg_view_pattern_restore")
     msg_pattern_other_off = p.message("set 0", fid="msg_view_ladder_off")
-    msg_init_ladder = p.message("set 1", fid="msg_init_view_ladder")
-    msg_init_pattern = p.message("set 0", fid="msg_init_view_pattern")
+    msg_init_pattern = p.message("set 1", fid="msg_init_view_pattern")
+    msg_init_ladder = p.message("set 0", fid="msg_init_view_ladder")
     # Ladder tab: off (clicked active tab) -> restore on; on -> turn Pattern off + viewladder.
     p.connect("view_ladder", 0, sel_ladder, 0)
     p.connect(sel_ladder, 0, msg_ladder_restore, 0)
@@ -706,15 +707,15 @@ def build() -> dict:
     p.connect(sel_pattern, 1, prep_pattern, 0)
     p.connect(prep_ladder, 0, hero, 0)
     p.connect(prep_pattern, 0, hero, 0)
-    # Initial radio state on device load: Ladder on (bright label + frame), Pattern off.
+    # Initial radio state on device load: Pattern on (bright label + frame), Ladder off.
     # live.thisdevice bang -> delay 30 waits until the live.text boxes/colours exist
     # (loadbang does not fire in an M4L device; verified in Live 12.4.17).
     init_delay = p.newobj("delay 30", [1180.0, 630.0, 70.0, 20.0], 1, 1, [""], "view_init_delay")
     p.connect(thisdev, 0, init_delay, 0)
-    p.connect(init_delay, 0, msg_init_ladder, 0)
     p.connect(init_delay, 0, msg_init_pattern, 0)
-    p.connect(msg_init_ladder, 0, "view_ladder", 0)
+    p.connect(init_delay, 0, msg_init_ladder, 0)
     p.connect(msg_init_pattern, 0, "view_pattern", 0)
+    p.connect(msg_init_ladder, 0, "view_ladder", 0)
 
     patcher = {
         "fileversion": 1,
@@ -1041,7 +1042,7 @@ def validate(patcher: dict) -> None:
     for b in lines.values():
         assert _theme_expr(b, "linecolor").startswith("themecolor."), f"separator fixed color: {b.get('varname')}"
 
-    # Flat, non-parameter Ladder/Pattern radio tabs: active label colour in the
+    # Flat, non-parameter Pattern/Ladder radio tabs: active label colour in the
     # native control + persistent hero-drawn frame; native focus border is off.
     view_buttons = [b for b in boxes if b.get("maxclass") == "live.text"]
     assert len(view_buttons) == 2, f"expected 2 view buttons, got {len(view_buttons)}"
@@ -1054,13 +1055,17 @@ def validate(patcher: dict) -> None:
     init_delay_id = by_id["view_init_delay"]["id"]
     assert linked(thisdev_id, 0, init_delay_id, 0), "view init delay not driven by live.thisdevice"
     view_specs = {
-        "view_ladder": dict(text="Ladder", cmd="prepend viewladder", sel="sel_view_ladder",
-                            restore="msg_view_ladder_restore", other_off="msg_view_pattern_off",
-                            init="msg_init_view_ladder", init_text="set 1", other="view_pattern"),
         "view_pattern": dict(text="Pattern", cmd="prepend viewpattern", sel="sel_view_pattern",
                              restore="msg_view_pattern_restore", other_off="msg_view_ladder_off",
-                             init="msg_init_view_pattern", init_text="set 0", other="view_ladder"),
+                             init="msg_init_view_pattern", init_text="set 1", other="view_ladder",
+                             rect=[16.0, 14.0, 56.0, 18.0], initial=1, order=22),
+        "view_ladder": dict(text="Ladder", cmd="prepend viewladder", sel="sel_view_ladder",
+                            restore="msg_view_ladder_restore", other_off="msg_view_pattern_off",
+                            init="msg_init_view_ladder", init_text="set 0", other="view_pattern",
+                            rect=[76.0, 14.0, 56.0, 18.0], initial=0, order=23),
     }
+    assert [b["id"] for b in view_buttons] == ["view_pattern", "view_ladder"], \
+        "Pattern must be the first (left) view tab, Ladder the second (right)"
     for b in view_buttons:
         bid = b["id"]
         spec = view_specs[bid]
@@ -1069,8 +1074,10 @@ def validate(patcher: dict) -> None:
             f"view button must be a Hidden parameter-mode live.text: {bid}"
         assert vo.get("parameter_type") == 2 and vo.get("parameter_enum") == ["Off", "On"], \
             f"view button hidden enum must be Off/On: {bid}"
-        assert vo.get("parameter_initial") == ([1] if bid == "view_ladder" else [0]), \
+        assert vo.get("parameter_initial") == [spec["initial"]], \
             f"view button initial radio state: {bid}"
+        assert vo.get("parameter_order") == spec["order"], f"view button order: {bid}"
+        assert b.get("presentation_rect") == spec["rect"], f"view button position: {bid}"
         assert b not in param_controls, f"hidden view button must not count as a Live parameter: {bid}"
         assert b.get("mode") == 1, f"view button must be a radio-style toggle (mode 1): {bid}"
         assert b.get("text") == spec["text"] and b.get("texton") == spec["text"], f"view button text: {bid}"

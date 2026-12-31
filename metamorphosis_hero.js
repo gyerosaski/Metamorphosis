@@ -1,4 +1,4 @@
-// Metamorphosis — read-only v8ui hero (Ladder / Pattern view).
+// Metamorphosis — read-only v8ui hero (Pattern / Ladder view, Pattern by default).
 // Draws only the LCD well. Every colour is read from the active Live theme in paint()
 // (max.getcolor("live_...")); fixed values below are fallbacks used outside Live.
 // Colors (all read via max.getcolor in paint()):
@@ -20,14 +20,15 @@ var HERO_W = 228;
 var HERO_H = 152;
 
 // Active view tab outline: 1 px frame drawn just outside the native live.text
-// rects (device [16,14,56,18] / [76,14,56,18] -> local [8,6,56,18] / [68,6,56,18]).
+// rects (device Pattern [16,14,56,18] / Ladder [76,14,56,18] -> local
+// [8,6,56,18] / [68,6,56,18]).
 // Buttons are painted above the hero, so the frame sits outside their opaque
 // background and is redrawn for S.view on every paint.
 var VIEW_TABS = {
-  ladder: { x: 8.0, y: 6.0, w: 56.0, h: 18.0 },
-  pattern: { x: 68.0, y: 6.0, w: 56.0, h: 18.0 }
+  pattern: { x: 8.0, y: 6.0, w: 56.0, h: 18.0 },
+  ladder: { x: 68.0, y: 6.0, w: 56.0, h: 18.0 }
 };
-// Shared empty-state baseline: identical in Ladder and Pattern so the placeholder
+// Shared empty-state baseline: identical in Pattern and Ladder so the placeholder
 // never jumps vertically when switching views.
 var EMPTY_BASELINE = 84.0;
 
@@ -52,7 +53,7 @@ var S = {
   aShape: "Up", bShape: "UpDown", aPhase: 0, bPhase: 0, bPhaseStatic: 0,
   aLast: -1, bLast: -1, aNote: -1, bNote: -1,
   bpm: 120, beatsPerBar: 4,
-  view: "ladder", lad: [], cyc: null, tr: { a: [], b: [] }, pv: { a: [], b: [] }
+  view: "pattern", lad: [], cyc: null, tr: { a: [], b: [] }, pv: { a: [], b: [] }
 };
 
 // Last non-zero ladder length seen while the process runs: keeps the ladder

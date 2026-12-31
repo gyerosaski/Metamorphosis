@@ -2650,12 +2650,12 @@
 			},
 			{
 				"box": {
-					"annotation": "Przełącza panel na drabinę akordu z aktywnymi stopniami i znacznikami ostatnio zagranych nut głosów A i B.",
-					"annotation_name": "Widok drabiny",
+					"annotation": "Przełącza panel na przebieg generowanych nut w czasie: historię i podgląd kroków głosów A i B, wysokości i długości nut, aktywne stopnie procesu oraz fazę głosu B.",
+					"annotation_name": "Widok przebiegu",
 					"appearance": 0,
 					"fontname": "Ableton Sans Small",
 					"fontsize": 9.0,
-					"id": "view_ladder",
+					"id": "view_pattern",
 					"maxclass": "live.text",
 					"mode": 1,
 					"numinlets": 1,
@@ -2681,8 +2681,8 @@
 					"rounded": 0.0,
 					"saved_attribute_attributes": {
 						"valueof": {
-							"parameter_longname": "View Ladder",
-							"parameter_shortname": "Ladder",
+							"parameter_longname": "View Pattern",
+							"parameter_shortname": "Pattern",
 							"parameter_type": 2,
 							"parameter_mmin": 0.0,
 							"parameter_mmax": 1.0,
@@ -2730,9 +2730,9 @@
 							"expression": "themecolor.live_lcd_title"
 						}
 					},
-					"text": "Ladder",
-					"texton": "Ladder",
-					"varname": "view_ladder",
+					"text": "Pattern",
+					"texton": "Pattern",
+					"varname": "view_pattern",
 					"bgcolor": [
 						0.059,
 						0.059,
@@ -2797,12 +2797,12 @@
 			},
 			{
 				"box": {
-					"annotation": "Przełącza panel na przebieg generowanych nut w czasie: historię i podgląd kroków głosów A i B, wysokości i długości nut, aktywne stopnie procesu oraz fazę głosu B.",
-					"annotation_name": "Widok przebiegu",
+					"annotation": "Przełącza panel na drabinę akordu z aktywnymi stopniami i znacznikami ostatnio zagranych nut głosów A i B.",
+					"annotation_name": "Widok drabiny",
 					"appearance": 0,
 					"fontname": "Ableton Sans Small",
 					"fontsize": 9.0,
-					"id": "view_pattern",
+					"id": "view_ladder",
 					"maxclass": "live.text",
 					"mode": 1,
 					"numinlets": 1,
@@ -2828,8 +2828,8 @@
 					"rounded": 0.0,
 					"saved_attribute_attributes": {
 						"valueof": {
-							"parameter_longname": "View Pattern",
-							"parameter_shortname": "Pattern",
+							"parameter_longname": "View Ladder",
+							"parameter_shortname": "Ladder",
 							"parameter_type": 2,
 							"parameter_mmin": 0.0,
 							"parameter_mmax": 1.0,
@@ -2877,9 +2877,9 @@
 							"expression": "themecolor.live_lcd_title"
 						}
 					},
-					"text": "Pattern",
-					"texton": "Pattern",
-					"varname": "view_pattern",
+					"text": "Ladder",
+					"texton": "Ladder",
+					"varname": "view_ladder",
 					"bgcolor": [
 						0.059,
 						0.059,
@@ -3090,7 +3090,7 @@
 			},
 			{
 				"box": {
-					"id": "msg_init_view_ladder",
+					"id": "msg_init_view_pattern",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -3108,7 +3108,7 @@
 			},
 			{
 				"box": {
-					"id": "msg_init_view_pattern",
+					"id": "msg_init_view_ladder",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -3915,18 +3915,6 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_init_view_ladder",
-						0
-					],
-					"source": [
-						"view_init_delay",
-						0
-					]
-				}
-			},
-			{
-				"patchline": {
-					"destination": [
 						"msg_init_view_pattern",
 						0
 					],
@@ -3939,11 +3927,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"view_ladder",
+						"msg_init_view_ladder",
 						0
 					],
 					"source": [
-						"msg_init_view_ladder",
+						"view_init_delay",
 						0
 					]
 				}
@@ -3956,6 +3944,18 @@
 					],
 					"source": [
 						"msg_init_view_pattern",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"view_ladder",
+						0
+					],
+					"source": [
+						"msg_init_view_ladder",
 						0
 					]
 				}

@@ -128,7 +128,7 @@
     fillR(0.5, 0.5, LCD_W - 1, LCD_H - 1, 4, '#0f0f0f');
     strokeR(0.5, 0.5, LCD_W - 1, LCD_H - 1, 4, '#2a2a2a', 1);
     // Active tab outline (poza prostokątem przycisku HTML)
-    var tab = (S.view === 'pattern') ? { x: 67.5, y: 5.5, w: 57, h: 19 } : { x: 7.5, y: 5.5, w: 57, h: 19 };
+    var tab = (S.view === 'pattern') ? { x: 7.5, y: 5.5, w: 57, h: 19 } : { x: 67.5, y: 5.5, w: 57, h: 19 };
     ctx.strokeStyle = '#565656'; ctx.lineWidth = 1; ctx.strokeRect(tab.x, tab.y, tab.w, tab.h);
     line(10, 30.5, LCD_W - 10, 30.5, C1.edge, 1);
 
@@ -281,7 +281,7 @@
     this.viewport = this.opts.viewport;
     this.arena = this.opts.arena;
     this.params = this.opts.params;
-    this.lcdView = 'ladder';
+    this.lcdView = 'pattern';
     this.focusId = null;
     this.paramByKey = {};
     var self = this;
@@ -352,10 +352,10 @@
     canvas.className = 'lcd-canvas'; canvas.width = LCD_W * LCD_SCALE; canvas.height = LCD_H * LCD_SCALE;
     canvas.dataset.zoom = 'lcd';
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Panel LCD urządzenia: Ladder lub Pattern');
+    canvas.setAttribute('aria-label', 'Panel LCD urządzenia: Pattern lub Ladder');
     well.appendChild(canvas);
     this.canvas = canvas;
-    [['ladder', 'Ladder', 8], ['pattern', 'Pattern', 68]].forEach(function (t) {
+    [['pattern', 'Pattern', 8], ['ladder', 'Ladder', 68]].forEach(function (t) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'lcd-tab' + (t[0] === self.lcdView ? ' active' : '');
       b.textContent = t[1]; b.dataset.lcdView = t[0];
@@ -726,7 +726,7 @@
 
   // ------------------------------------------------------------------ LCD + update
   Device.prototype.setLcdView = function (v) {
-    this.lcdView = (v === 'pattern') ? 'pattern' : 'ladder';
+    this.lcdView = (v === 'ladder') ? 'ladder' : 'pattern';
     Array.prototype.forEach.call(this.el.querySelectorAll('.lcd-tab'), function (b) {
       var on = b.dataset.lcdView === this.lcdView;
       b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
