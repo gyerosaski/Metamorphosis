@@ -616,9 +616,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						573.0,
+						579.0,
 						8.0,
-						50.0,
+						48.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -1979,9 +1979,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						638.0,
+						642.0,
 						8.0,
-						50.0,
+						48.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -2062,9 +2062,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						703.0,
+						705.0,
 						8.0,
-						50.0,
+						48.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -2554,17 +2554,17 @@
 					"numoutlets": 0,
 					"orientation": 0,
 					"patching_rect": [
-						630.0,
+						627.0,
 						608.0,
-						1.0,
-						45.0
+						16.0,
+						47.0
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						630.0,
-						9.0,
-						1.0,
-						45.0
+						627.0,
+						8.0,
+						16.0,
+						47.0
 					],
 					"saved_attribute_attributes": {
 						"linecolor": {

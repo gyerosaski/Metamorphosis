@@ -259,10 +259,12 @@ def build_presets(user_library: Path) -> dict[str, bytes]:
     presets = load_defs()
     template = read_template()
 
-    amxd_candidates = [user_library / REL_PATCH, HERE / AMXD_NAME]
+    # The device built in this repository is the source of truth. Prefer it over
+    # an older copy installed in the User Library so PatchSlot sizes stay in sync.
+    amxd_candidates = [HERE / AMXD_NAME, user_library / REL_PATCH]
     amxd = next((p for p in amxd_candidates if p.exists()), None)
     if amxd is None:
-        fail("Metamorphosis.amxd not found in User Library or next to build_presets.py")
+        fail("Metamorphosis.amxd not found next to build_presets.py or in User Library")
     stat = amxd.stat()
     amxd_size = stat.st_size
     amxd_mtime = int(stat.st_mtime)

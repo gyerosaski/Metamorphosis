@@ -118,9 +118,6 @@ function buildPalette() {
     dim: rgba(scale, 0.48),
     gridBar: rgba(grid, 0.95),
     gridBeat: rgba(grid, 0.42),
-    bandFill: rgba(title, 0.045),
-    bandEdge: rgba(title, 0.20),
-    wellFade: rgba(bg, 0.80),
     sheet: rgba(bg, 0.88)
   };
 }
@@ -305,32 +302,6 @@ function collectEvents(list, xStart, xEnd) {
   return out;
 }
 
-function activeCountForBar(bar) {
-  var s = Math.round(Number(S.start) || 0), t = Math.round(Number(S.target) || 0);
-  var e = Math.round(Number(S.evolveBars) || 0);
-  if (s < 1) s = 1;
-  if (t < 1) t = 1;
-  if (e < 1) e = 1;
-  if (s === t) return s;
-  var b = Math.max(0, bar);
-  if (s < t) return Math.min(t, s + Math.floor(b / e));
-  return Math.max(t, s - Math.floor(b / e));
-}
-
-function barBandInfo(bn, histA, histB) {
-  var all = histA.concat(histB);
-  var bpb = Number(S.beatsPerBar) || 4;
-  for (var i = 0; i < all.length; i++) {
-    var bar = Math.floor(Number(all[i][1]) / bpb + 1e-9);
-    if (bar === bn) {
-      var a = Math.round(Number(all[i][6])), kk = Math.round(Number(all[i][7]));
-      if (a >= 1 && kk >= 1) return { A: a, K: kk };
-    }
-  }
-  var kk2 = S.lad && S.lad.length ? S.lad.length : Math.round(Number(S.k) || 0);
-  return { A: activeCountForBar(bn), K: kk2 };
-}
-
 function drawPatternNotes(events, color, ghost, xStart, xEnd, xOf, yOf, nh, cx0, cx1) {
   for (var i = 0; i < events.length; i++) {
     var e = events[i];
@@ -413,33 +384,7 @@ function drawPatternBody() {
   var rowH = plotH / (range + 1);
   var nh = Math.max(2.0, Math.min(7.0, rowH * 0.84));
 
-  // Active-step bands per bar (background).
-  var lad = S.lad;
-  if (lad && lad.length) {
-    var barFirst = Math.max(0, Math.floor(xStart / bpb + 1e-9));
-    var barLast = Math.floor((xEnd - 1e-9) / bpb);
-    for (var bn = barFirst; bn <= barLast; bn++) {
-      var info = barBandInfo(bn, histA, histB);
-      var eff = Math.min(info.A, info.K, lad.length);
-      if (eff < 1) continue;
-      var hiP = Number(lad[eff - 1]), loP = Number(lad[0]);
-      if (!isFinite(hiP) || !isFinite(loP)) continue;
-      var yHi = Math.max(T, Math.min(B, yOf(hiP)));
-      var yLo = Math.max(T, Math.min(B, yOf(loP)));
-      var top = Math.min(yHi, yLo), bot = Math.max(yHi, yLo);
-      var bx1 = Math.max(x0, xOf(Math.max(bn * bpb, xStart)));
-      var bx2 = Math.min(x1, xOf(Math.min((bn + 1) * bpb, xEnd)));
-      if (bx2 > bx1 + 0.5 && bot > top + 0.5) {
-        mgraphics.new_path();
-        mgraphics.rectangle(bx1, top, bx2 - bx1, bot - top);
-        setColor(COL.bandFill);
-        mgraphics.fill();
-        line(bx1, yHi, bx2, yHi, COL.bandEdge, 1.0);
-      }
-    }
-  }
-
-  // Thin C lines.
+  // Thin C lines. The well background stays uniform behind the whole plot.
   var pc0 = Math.ceil(minP / 12) * 12;
   for (var pc = pc0; pc <= maxP; pc += 12) {
     line(x0, yOf(pc), x1, yOf(pc), COL.gridBeat, 1.0);
@@ -461,21 +406,6 @@ function drawPatternBody() {
   drawPatternNotes(prevB, COL.alt, true, xStart, xEnd, xOf, yOf, nh, x0, x1);
   drawPatternNotes(histA, COL.fg, false, xStart, xEnd, xOf, yOf, nh, x0, x1);
   drawPatternNotes(histB, COL.alt, false, xStart, xEnd, xOf, yOf, nh, x0, x1);
-
-  // Bar labels above notes (with well background so dense notes do not hide them).
-  var maxBarLabel = Math.floor(xEnd / bpb + 1e-9);
-  for (var lb = 0; lb <= maxBarLabel; lb++) {
-    var lx = xOf(lb * bpb);
-    if (lx < x0 - 0.5 || lx > x1 - 4) continue;
-    var lab = cycleBarLabel(lb);
-    var lw = textWidth(lab, 8.8, F_REG);
-    if (lx + lw + 12.0 > x1) continue;
-    mgraphics.new_path();
-    mgraphics.rectangle(lx + 2.0, T + 1.0, lw + 8.0, 11.0);
-    setColor(COL.wellFade);
-    mgraphics.fill();
-    text(lx + 4.0, T + 9.2, lab, COL.muted, 8.8, F_REG);
-  }
 
   if (running) drawPatternPlayhead(beatNow, xStart, xEnd, xOf, T, B);
 }

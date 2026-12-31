@@ -185,13 +185,15 @@ def dial_rect(x, y, w=48.0):
 # Control definitions in Live parameter order (22 parameters).
 DIAL_SPECS = [
     # key, jsname, longname, shortname, min, max, init, rect, accent, unitstyle
-    # Top row: 8 x 50 px dials with 15 px gaps (248, 313, 378, ... 753).
+    # Top row: five Process dials 50 px with 15 px gaps (248..558), then
+    # Drift Steps / Velocity / Accent 48 px in the Phase / Gate / Octave columns
+    # (579, 642, 705), with 15 px gaps inside that trio and a 21 px gap before it.
     ("octaves", "octaves", "Octaves", "Octaves", 1, 3, 2, dial_rect(248, ROW_Y[0], 50), "N", 0),
     ("startnotes", "startnotes", "Start Notes", "Start", 1, 12, 2, dial_rect(313, ROW_Y[0], 50), "N", 0),
     ("targetnotes", "targetnotes", "Target Notes", "Target", 1, 12, 6, dial_rect(378, ROW_Y[0], 50), "N", 0),
     ("evolvebars", "evolvebars", "Evolve Bars", "Evolve", 1, 16, 2, dial_rect(443, ROW_Y[0], 50), "N", 0),
     ("driftbars", "driftbars", "Drift Bars", "Drift Bars", 0, 16, 4, dial_rect(508, ROW_Y[0], 50), "N", 0),
-    ("driftsteps", "driftsteps", "Drift Steps", "Drift Steps", 1, 8, 1, dial_rect(573, ROW_Y[0], 50), "N", 0),
+    ("driftsteps", "driftsteps", "Drift Steps", "Drift Steps", 1, 8, 1, dial_rect(579, ROW_Y[0]), "N", 0),
     # Visible short names omit the voice prefix: the A/B toggle label already
     # provides the row context. Long names keep A/B for unique automation/LOM identity.
     # Voice row dials: 579, 642, 705 (48 px wide, 15 px gaps).
@@ -201,8 +203,8 @@ DIAL_SPECS = [
     ("bphase", "bphase", "B Phase", "Phase", 0, 15, 0, dial_rect(579, ROW_Y[2]), "B", 0),
     ("bgate", "bgate", "B Gate", "Gate", 5, 200, 55, dial_rect(642, ROW_Y[2]), "B", 5),
     ("boct", "boct", "B Octave", "Octave", -2, 2, 0, dial_rect(705, ROW_Y[2]), "B", 0),
-    ("velocity", "velocity", "Velocity", "Velocity", 1, 127, 96, dial_rect(638, ROW_Y[0], 50), "N", 0),
-    ("accent", "accent", "Accent", "Accent", 0, 40, 12, dial_rect(703, ROW_Y[0], 50), "N", 0),
+    ("velocity", "velocity", "Velocity", "Velocity", 1, 127, 96, dial_rect(642, ROW_Y[0]), "N", 0),
+    ("accent", "accent", "Accent", "Accent", 0, 40, 12, dial_rect(705, ROW_Y[0]), "N", 0),
 ]
 
 MENU_SPECS = [
@@ -650,17 +652,21 @@ def build() -> dict:
     #       2 px below Voice B (y=161, 6 px bottom margin);
     #     - colour-coded vertical bars are centred between their two rules:
     #       y=61..106 (Voice A), y=113..158 (Voice B) — 3 px clear above and below;
-    #     - a subtle neutral vertical divider splits Process from Output in the
-    #       top row (x=630, between Drift Steps at 623 and Velocity at 638).
+    #     - a neutral vertical divider splits Process from Output in the
+    #       top row. Its line box starts at the gap's left edge and is 1 px wider
+    #       than the 15 px gap, so the centered 1 px stroke rasterizes as a
+    #       half-covered 2 px rule exactly like the horizontal separators.
     p.live_line("sep_process_voice_a", [248.0, 57.0, 505.0, 1.0], 1,
                 "live_surface_frame", [0.30, 0.30, 0.30, 1.0], 1.0)
     p.live_line("sep_voice_a_b", [248.0, 109.0, 505.0, 1.0], 1,
                 "live_surface_frame", [0.30, 0.30, 0.30, 1.0], 1.0)
     p.live_line("sep_below_voice_b", [248.0, 161.0, 505.0, 1.0], 1,
                 "live_surface_frame", [0.30, 0.30, 0.30, 1.0], 1.0)
-    # Subtle neutral divider between Process (Drift Steps ends at 623) and
-    # Output (Velocity starts at 638), centred in the 15 px gap: 7 px each side.
-    p.live_line("sep_process_output", [630.0, 9.0, 1.0, 45.0], 0,
+    # Neutral 1 px Process/Output divider centred in the 15 px gap between
+    # Drift Steps (579..627) and Velocity (642..690). The 16 px line box shifts
+    # the stroke by half a pixel so it anti-aliases across two columns like the
+    # 1 px-high horizontal rules (same visual thickness and tone).
+    p.live_line("sep_process_output", [627.0, 8.0, 16.0, 47.0], 0,
                 "live_surface_frame", [0.30, 0.30, 0.30, 1.0], 1.0)
     p.live_line("bar_voice_a", [241.0, 61.0, 2.0, 45.0], 0,
                 ACCENTS["A"][0], ACCENTS["A"][1], 2.0)
@@ -944,18 +950,35 @@ def validate(patcher: dict) -> None:
         tab = controls_by_short[prefix + " Rate Mode"]
         assert tab["presentation_rect"][1] == row + 17.0
 
-    # Equal-spacing grid: every row spans x=248..753 with identical 15 px gaps.
+    # Top row + shared grid: five 50 px Process dials keep 15 px gaps (248..558);
+    # the three right-hand Output dials are 48 px and exactly aligned with the
+    # Phase / Gate / Octave columns, with 15 px gaps inside that trio and a
+    # wider 21 px alignment gap ahead of it.
     by_var = {b.get("varname"): b for b in boxes if b.get("varname")}
     top_vars = ["param_octaves", "param_startnotes", "param_targetnotes", "param_evolvebars",
                 "param_driftbars", "param_driftsteps", "param_velocity", "param_accent"]
     top_rects = [by_var[v]["presentation_rect"] for v in top_vars]
     assert top_rects[0][0] == 248.0 and top_rects[-1][0] + top_rects[-1][2] == 753.0, \
         "top row must span the full right surface"
-    for i, r in enumerate(top_rects):
-        assert r[2] == 50.0 and r[3] == 47.0, f"top row dial rect: {top_vars[i]} {r}"
+    top_left, top_right = top_rects[:5], top_rects[5:]
+    for i, r in enumerate(top_left):
+        assert r[2:] == [50.0, 47.0], f"top-left dial rect: {top_vars[i]} {r}"
         if i:
-            prev = top_rects[i - 1]
-            assert r[0] - (prev[0] + prev[2]) == 15.0, f"top row gap != 15 px before {top_vars[i]}"
+            prev = top_left[i - 1]
+            assert r[0] - (prev[0] + prev[2]) == 15.0, f"top-left gap != 15 px before {top_vars[i]}"
+    for i, r in enumerate(top_right):
+        assert r[2:] == [48.0, 47.0], f"top-right dial rect: {top_vars[i + 5]} {r}"
+        if i:
+            prev = top_right[i - 1]
+            assert r[0] - (prev[0] + prev[2]) == 15.0, f"top-right gap != 15 px before {top_vars[i + 5]}"
+    assert top_right[0][0] - (top_left[-1][0] + top_left[-1][2]) == 21.0, \
+        "expected a 21 px alignment gap before Drift Steps"
+    for prefix, tag in (("A", "a"), ("B", "b")):
+        voice_cols = [by_var[f"param_{tag}{suffix}"]["presentation_rect"] for suffix in ("phase", "gate", "oct")]
+        for top_r, voice_r, top_name in zip(top_right, voice_cols,
+                                            ("Drift Steps", "Velocity", "Accent")):
+            assert top_r[0] == voice_r[0] and top_r[2] == voice_r[2], \
+                f"{top_name} must align with the {prefix} Phase/Gate/Octave columns"
     for prefix, tag, row in (("A", "a", ROW_Y[1]), ("B", "b", ROW_Y[2])):
         order = [
             ("cap_%s_on" % tag, "label"),
@@ -997,13 +1020,18 @@ def validate(patcher: dict) -> None:
         b = lines[key]
         assert b["orientation"] == 1 and b["presentation_rect"][2] == 505.0, f"bad horizontal separator: {key}"
         assert _theme_expr(b, "linecolor") == "themecolor.live_surface_frame", f"{key} must use neutral theme line"
+        assert b["border"] == 1.0 and b["justification"] == 1 and b["ignoreclick"] == 1, \
+            f"horizontal separator style: {key}"
     assert [lines[k]["presentation_rect"][1] for k in ("sep_process_voice_a", "sep_voice_a_b", "sep_below_voice_b")] \
         == [57.0, 109.0, 161.0], "voice rules must be centred in the row gaps / 2 px below Voice B"
     sep = lines["sep_process_output"]
-    assert sep["orientation"] == 0 and sep["presentation_rect"] == [630.0, 9.0, 1.0, 45.0], \
-        "process/output separator must be a 1x45 vertical line centred in the Drift Steps / Velocity gap"
-    assert _theme_expr(sep, "linecolor") == "themecolor.live_surface_frame" and sep["border"] == 1.0 and sep["ignoreclick"] == 1, \
-        "process/output separator must be neutral, 1 px and click-through"
+    assert sep["orientation"] == 0 and sep["presentation_rect"] == [627.0, 8.0, 16.0, 47.0], \
+        "process/output separator must start at the 15 px gap edge and use a 16 px box for matching AA"
+    assert _theme_expr(sep, "linecolor") == _theme_expr(lines["sep_voice_a_b"], "linecolor") \
+        and sep["border"] == lines["sep_voice_a_b"]["border"] == 1.0 \
+        and sep["justification"] == lines["sep_voice_a_b"]["justification"] \
+        and sep["ignoreclick"] == 1, \
+        "process/output separator must match the horizontal voice rules (neutral, 1 px, centred, click-through)"
     for key, y, token in (("bar_voice_a", 61.0, "live_lcd_control_fg"),
                           ("bar_voice_b", 113.0, "live_lcd_control_fg_alt")):
         b = lines[key]
