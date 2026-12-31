@@ -1,14 +1,10 @@
 # Analiza MIDI Philipa Glassa — podstawa nowych kształtów (`Shape`)
 
-Analiza objęła pięć transkrypcji z albumu *Philip Glass Solo Piano* (1989) ze źródłowego katalogu:
-
-`C:\Users\gyero\Music\Philip Glass\[1989] Philip Glass - Philip Glass Solo Piano\MIDI\`
-
-Pliki źródłowe nie były modyfikowane. Analiza była jednorazowa (skrypt w pythonie z `pretty_midi`), a jej wyniki trafiły wyłącznie do dokumentacji urządzenia.
+Analiza objęła pięć transkrypcji utworów z albumu *Philip Glass Solo Piano* (1989). Materiał źródłowy nie był modyfikowany. Analiza była jednorazowa (skrypt w Pythonie z `pretty_midi`), a jej wyniki trafiły wyłącznie do dokumentacji urządzenia.
 
 ## Metoda
 
-- Oryginalne pliki `.mid` z dettato (jedna ścieżka `piano`, program 0), z metadanymi tempa i metrum z `tempo_report.json`.
+- Transkrypcje MIDI z dettato (jedna ścieżka `piano`, program 0) wraz z metadanymi tempa i metrum.
 - Ataki (onset groups) scalano, jeśli kolejna nuta zaczynała się w ciągu **45 ms** od pierwszej nuty grupy; tak powstały „ataki” (pojedyncze nuty lub współbrzmienia).
 - „Górna linia” = najwyższa nuta ataku, „dolna linia” = najniższa nuta ataku.
 - **Trill** = ciągły fragment co najmniej 4 ataków naprzemiennie na dwóch różnych wysokościach.

@@ -4,7 +4,7 @@
 
 **Metamorphosis** to arpeggiator MIDI (Max for Live MIDI Effect) inspirowany procesami addytywnymi i fazowymi Philipa Glassa. Z trzymanego akordu buduje drabinę wysokości, stopniowo dodaje lub odejmuje aktywne nuty i prowadzi dwa niezależne głosy A/B, z których głos B może dryfować fazowo względem A. Każdy głos ma 12 kształtów konturu (`Shape`): sześć klasycznych oraz sześć dodanych na podstawie analizy nagrań *Metamorphosis* — w tym wielodźwiękowy `Block`.
 
-**Interaktywna dokumentacja:** [docs/index.html](docs/index.html) — offline strona z symulatorem (klawiatura akordu, wszystkie 22 parametry, drabina, piano roll, dziennik MIDI, opcjonalny dźwięk demo Web Audio), kalkulatorem kroku, podglądem procesu, konturów (12 kształtów), dryfu fazy, rytmu/Gate, scenariuszami i przeszukiwalną tabelą parametrów. Otwórz `docs/index.html` w przeglądarce — nie wymaga serwera ani sieci.
+**Interaktywna dokumentacja:** [docs/index.html](docs/index.html) — offline tutorial w stylu Omnitonality: wierna, interaktywna replika urządzenia (761 × 168, wszystkie 22 parametry, separatory głosów i sekcji Process/Output, LCD `Ladder`/`Pattern`, tooltipy Info View, powiększanie widoków), pod nią dwa zestawione piano rolle (górny — edytowalny akord wejściowy; dolny — generowany przebieg A/B z podglądem, playhead i pochodzeniem nuty), transport z opcjonalnym dźwiękiem demo Web Audio, arkusz referencji (22 parametry, zasady i 12 kształtów) oraz sekcja walkthrough „Philip Glass: 5 przebiegów” (One–Five, materiał harmoniczny, ustawienia urządzenia i wersja „zrób to w Live”). Dokumentacja jest niezależna od plików na dysku i nie opisuje presetów. Otwórz `docs/index.html` w przeglądarce — nie wymaga serwera, sieci ani budowania.
 
 **Analiza źródeł kształtów:** [docs/analiza_midi_glass.md](docs/analiza_midi_glass.md) — metodyka, statystyki pięciu transkrypcji i mapowanie obserwacji na nowe opcje `Shape`.
 
@@ -26,11 +26,16 @@ metamorphosis_hero.js     # hero v8ui/mgraphics: tylko well LCD (Ladder/Pattern)
 test_metamorphosis.js     # testy headless silnika (Node, bez zaleznosci): logika + scheduler + panic + stepInfo/trace/preview
 test_metamorphosis_docs.js # test zgodnosci modelu dokumentacji z prawdziwym silnikiem (w tym state Pattern)
 test_metamorphosis_presets.js # test natywnych presetow .adv: XML, 22 parametry, wartosci, referencje, Block/akcent
+test_metamorphosis_web.js # testy czesci webowej: timeline/runner, 22 kontrolki, geometria, 5 przepisow Glass
 docs/
-  index.html              # interaktywna dokumentacja (offline, bez zależności)
-  styles.css              # wygląd strony w palecie urządzenia
+  index.html              # interaktywna dokumentacja (offline, bez zależności): pasek, scena, panel, modale
+  styles.css              # ciemny tutorial: układ, replika urządzenia, rolle, panel, responsywność
   model.js                # czysty model: reguły + deterministyczny symulator (UMD)
-  app.js                  # UI symulatora, wizualizacje, dźwięk demo Web Audio
+  content.js              # opisy Info View, widoki, walkthrough, przepisy Philip Glass, zasady, kształty
+  timeline.js             # czysty moduł czasu: render klipu, zmiany akordu, pętle, Runner i prognoza
+  device.js               # replika 761×168: 22 kontrolki, LCD Canvas, menu, tooltipy, powiększanie
+  studio.js               # dwa piano rolle (edycja akordu, przebieg), transport, dźwięk Web Audio
+  app.js                  # powłoka: panel, walkthrough, arkusz referencji, klawiatura, hash
   analiza_midi_glass.md   # analiza MIDI będąca podstawą nowych kształtów Shape
 screenshots/              # dowód wizualny z Live (stan sprzed zmiany koloru głosu A, ramki aktywnej zakładki i separatora Process/Output — do odświeżenia): dark.png, infoview.png
 README.md                 # ten plik
@@ -292,19 +297,22 @@ python build_presets.py --check
 node test_metamorphosis.js
 node test_metamorphosis_docs.js
 node test_metamorphosis_presets.js
+node test_metamorphosis_web.js
 
 # w hubie m4l-devices (zainicjowane submoduły):
 python tools/build_all.py Metamorphosis    # przebudowuje Metamorphosis.amxd/.maxpat + walidacja
-python tools/test_all.py Metamorphosis     # testy headless: 3 pliki Node (silnik, model docs, presety .adv)
+python tools/test_all.py Metamorphosis     # testy headless: pliki Node (silnik, model docs, presety .adv, web)
 ```
 
 `build_device.py` działa z dowolnego katalogu, pisze wyłącznie obok siebie (`Path(__file__).resolve().parent`) i przed zapisem waliduje: unikalne id, poprawność patchline'ów (istnienie boxów i indeksów inlet/outlet), hero `v8ui` jako pierwszy box z `background 1`/`ignoreclick 1`, brak `jsui`, 22 parametry w stałej kolejności (ukryte parametry zakładek widoku z `parameter_invisible: 1` nie są liczone), 2 płaskie zakładki widoku z polskim Info View, radio-logiką i routingiem do hero, polskie `annotation_name` + `annotation` na każdej kontrolce, brak `hint`, brak stałych kolorów (wszystkie atrybuty kolorów mają dynamiczne wyrażenia `themecolor.live_*`), neutralne łuki górnego rzędu (Process/Output połączone, bez nagłówków), układ górnego rzędu (5 diali 50 px z odstępami 15 px, luka 21 px, 3 diale 48 px w kolumnach Phase/Gate/Octave z odstępami 15 px) i szerokość 761 px, akcenty A/B (`live_lcd_control_fg` / `live_lcd_control_fg_alt`; chroma/status na neutralnych szarościach `live_lcd_title`/`live_lcd_control_fg_zombie`), 6 separatorów `live.line` z dynamicznymi kolorami (3 poziome + 2 pionowe paski głosów + neutralny `sep_process_output` `[627, 8, 16, 47]` między Process a Output, z tym samym `border`, `justification` i antyaliasowanym renderem co reguły poziome), ukryte zakładki widoku bez własnej ramki fokusa (`focusbordercolor` = `live_lcd_bg`), zgodność obu `Rate` (5 wartości bazowych), `Rate Mode` (3 stany, domyślnie Straight) oraz oba menu `Shape` (12 opcji `SHAPE_OPTIONS`, domyślnie A=Up, B=UpDown). Chunk `.amxd` to `mmmm` (MIDI Effect); `aaaa` spowodowałoby załadowanie jako Audio Effect za instrumentem.
 
 Testy `test_metamorphosis.js` uruchamiają prawdziwy `metamorphosis.js` w `vm` Node z podstawionymi `Task`/`LiveAPI`/`outlet`: sprawdzają `activeCountAtBar` (2→6, 6→2, static), `driftAtBar`, wszystkie 12 konturów (sekwencje, przypadki brzegowe `A=1,2`, listy `contourIndices`, minimalne okresy), `buildLadder`, pełną tabelę 15 kombinacji `Rate` × `Mode` (etykiety, długości, clamping), scheduler 6 taktów głosu A (48 nut, 2→3→4 nuty, akcent), niezależny scheduler `1/16T` + `1/8.` z Gate, `panic()`, a także `stepInfo` z listą `notes`, `Block` (dyady/górne tria, akcent tylko na indeksie 0, równoczesne Note On/Off, pomijanie nut spoza zakresu), historię `tr`, podgląd `pv` (running/idle, triplet/dotted, voice off, zmiana parametrów, panic, wielonutowe zdarzenia), `sequenceCycle` z dokładnymi triolami/kropkami i kształtami do `Block` włącznie.
 
-`test_metamorphosis_docs.js` (uruchamiany również przez `python tools/test_all.py Metamorphosis`) ładuje `docs/model.js` i porównuje go z prawdziwym silnikiem: wszystkie kombinacje Start/Target/Evolve, Drift Bars/Steps, 12 konturów (w tym listy `contourIndices` i okresy), drabinę, tabelę etykiet i `stepMs` dla 15 kombinacji `Rate` × `Mode`, strumienie zdarzeń MIDI symulatora (zmiany akordu, 220 ms tolerancji, wyłączanie głosów, zmiana `Rate` i `Rate Mode`, panic, różne tempa i metrum), `stepInfo` z `evaluateStep` (również lista `notes`), stan Pattern (`lad`, `tr`, `pv`), `cyc` i `sequenceCycle` (w tym dokładny okres dla triol i wartości z kropką) oraz zgodność modelu i silnika dla wielodźwiękowego `Block` (strumień Note On, historia i podgląd). Model dokumentacji nie zależy od DOM, więc działa też w Node. Strona w `docs/` nie zmienia urządzenia — jej dźwięk jest wyłącznie ilustracją Web Audio (domyślnie wyłączony); sekcja konturów pokazuje wszystkie 12 kształtów, komórki `0+1` dla `Block` i wielonutowy kalkulator kroku.
+`test_metamorphosis_docs.js` (uruchamiany również przez `python tools/test_all.py Metamorphosis`) ładuje `docs/model.js` i porównuje go z prawdziwym silnikiem: wszystkie kombinacje Start/Target/Evolve, Drift Bars/Steps, 12 konturów (w tym listy `contourIndices` i okresy), drabinę, tabelę etykiet i `stepMs` dla 15 kombinacji `Rate` × `Mode`, strumienie zdarzeń MIDI symulatora (zmiany akordu, 220 ms tolerancji, wyłączanie głosów, zmiana `Rate` i `Rate Mode`, panic, różne tempa i metrum), `stepInfo` z `evaluateStep` (również lista `notes`), stan Pattern (`lad`, `tr`, `pv`), `cyc` i `sequenceCycle` (w tym dokładny okres dla triol i wartości z kropką) oraz zgodność modelu i silnika dla wielodźwiękowego `Block` (strumień Note On, historia i podgląd). Model dokumentacji nie zależy od DOM, więc działa też w Node. Strona w `docs/` nie zmienia urządzenia — jej dźwięk jest wyłącznie ilustracją Web Audio (domyślnie wyłączony); arkusz zasad pokazuje wszystkie 12 kształtów i reguły `Block`, a pochodzenie każdej nuty widać po kliknięciu w dolnym rollu.
 
 `test_metamorphosis_presets.js` (również przez `python tools/test_all.py Metamorphosis`) sprawdza `presets.json`, 12 plików `.adv` (gzip + XML `MxDeviceMidiEffect`, 22 parametry w kolejności, zgodność `Name`/`ShortName`/zakresów/enumów z `docs/model.js`, wartości `Manual`, `PatchSlot`, `LastPresetRef`, `UserName`, rozmiar `.amxd`) oraz pokrycie wszystkich 12 kształtów i 3 trybów rytmu. Testuje też zachowanie muzyczne przez `docs/model.js`: grywalność nut, akcent tylko na indeksie 0, `Block Etude` (`A=3`: `[0+1] ↔ [2]`), `Block Chorus` (`A=6`: `[0+1] ↔ [3+4+5]`), procesy `Additive Bloom` (2→6) i `Subtractive Tide` (6→2) oraz dryf `Phase Canon`. `python build_presets.py --check` dodatkowo porównuje wygenerowane bajty `.adv` z definicjami.
+
+`test_metamorphosis_web.js` sprawdza warstwę webową bez DOM: `docs/timeline.js` (render pojedynczego akordu vs `previewHeld`, zmiany akordu i wspólne nuty przy zawinięciu pętli, addytywny proces i dryf w drugim obiegu, `Block` A=3 w 6/8 z Gate, zgodność `Runner` na żywo z renderem offline dla One i Four, prognozę bez skutków ubocznych, edycję klipu bez resetu procesu) oraz `docs/content.js` (22 parametry z Info View i geometrią w 761×168, 6 walkthrough × 5 kroków, pięć przepisów Glass: niepuste, różne przebiegi i zadane parametry; brak wzmianek o presetach i plikach na dysku w treści dokumentacji). Strona w `docs/` nie zmienia urządzenia — jej dźwięk jest wyłącznie ilustracją Web Audio (domyślnie wyłączony); pełna replika urządzenia i oba piano rolle działają na tym samym modelu reguł co silnik.
 
 Audyt stylu (opcjonalnie, jeśli skill jest zainstalowany):
 
