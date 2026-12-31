@@ -35,6 +35,7 @@ var nextA = 0, nextB = 0;
 var active = [];
 var emptySince = -1;
 var tickTask = null;
+var tempoApi = null;
 var bpm = 120, beatsPerBar = 4;
 var outCh = 0;
 var lastIdxA = -1, lastIdxB = -1;
@@ -57,7 +58,11 @@ var midiData = [];
 function nowMs() { return (new Date()).getTime(); }
 function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 function clampInt(v, lo, hi) { v = Math.round(Number(v)); if (isNaN(v)) v = lo; return clamp(v, lo, hi); }
-function num1(v) { if (v && v.length !== undefined) return Number(v[0]); return Number(v); }
+function num1(v) {
+  if (typeof v === "string") return Number(v);
+  if (v && v.length !== undefined) return Number(v[0]);
+  return Number(v);
+}
 
 // ------------------------------------------------------------------ Live state
 function readSong() {
@@ -69,6 +74,48 @@ function readSong() {
     var den = num1(api.get("signature_denominator"));
     if (num > 0 && den > 0) beatsPerBar = num * 4.0 / den;
   } catch (e) { /* fallback 120 / 4 */ }
+}
+
+// Tempo na zywo: obserwator wlasciwosci "tempo" obiektu live_set.
+// Callback dostaje [nazwa_wlasciwosci, wartosc]; przy podlaczeniu przychodzi tez ["id", N].
+function initTempoObserver() {
+  if (tempoApi) return;
+  try {
+    tempoApi = new LiveAPI(onTempoProp, "live_set");
+    tempoApi.property = "tempo";
+  } catch (e) { tempoApi = null; }
+}
+
+function onTempoProp(args) {
+  if (!args) return;
+  var raw;
+  if (args.length >= 2) {
+    if (String(args[0]) !== "tempo") return;
+    raw = args[1];
+  } else {
+    raw = args[0];
+  }
+  applyTempo(num1(raw), nowMs());
+}
+
+// Zmiana tempa: zachowaj ciaglosc fazy (beat w chwili zmiany pozostaje ten sam),
+// dzieki czemu due = startMs + k * stepMs nie pomija ani nie powtarza krokow.
+function applyTempo(t, now) {
+  if (!(t >= 20 && t <= 999)) return;
+  if (Math.abs(t - bpm) < 1e-6) return;
+  var oldBpm = bpm;
+  if (running && now > startMs) {
+    var beat = (now - startMs) * oldBpm / 60000.0;
+    startMs = now - beat * 60000.0 / t;
+    // Pozostaly czas brzmienia nut skaluje sie z dlugoscia kroku (Gate %).
+    var ratio = oldBpm / t;
+    for (var i = 0; i < active.length; i++) {
+      var a = active[i];
+      if (a.offAt > now) a.offAt = now + (a.offAt - now) * ratio;
+    }
+  }
+  bpm = t;
+  sendDisplay(true);
 }
 
 // ------------------------------------------------------------------ param setters
@@ -709,6 +756,7 @@ function loadbang() {
 // live.thisdevice → bang
 function bang() {
   readSong();
+  initTempoObserver();
   previewDirty = true;
   sendDisplay(true);
 }

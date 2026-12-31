@@ -23,6 +23,8 @@ function eq(actual, expected, msg) {
 function loadEngine() {
   const midi = [];
   const display = [];
+  const observers = [];
+  const song = { tempo: 120, num: 4, den: 4 };
   const sandbox = {
     outlet: function () {
       const a = Array.prototype.slice.call(arguments);
@@ -31,11 +33,22 @@ function loadEngine() {
     },
     post: function () {},
     Task: function (fn, ctx) { this.interval = 0; this.repeat = function () {}; },
-    LiveAPI: function () {
+    LiveAPI: function (cb, path) {
+      const self = this;
+      self.path = path;
+      self.callback = cb || null;
+      self.observed = null;
+      Object.defineProperty(self, 'property', {
+        get: function () { return self.observed; },
+        set: function (p) {
+          self.observed = p;
+          observers.push({ path: path, property: p, cb: cb });
+        }
+      });
       this.get = function (prop) {
-        if (prop === 'tempo') return ['120'];
-        if (prop === 'signature_numerator') return ['4'];
-        if (prop === 'signature_denominator') return ['4'];
+        if (prop === 'tempo') return [String(song.tempo)];
+        if (prop === 'signature_numerator') return [String(song.num)];
+        if (prop === 'signature_denominator') return [String(song.den)];
         return ['0'];
       };
     },
@@ -43,7 +56,16 @@ function loadEngine() {
   const ctx = vm.createContext(sandbox);
   const code = fs.readFileSync(path.join(__dirname, 'metamorphosis.js'), 'utf8');
   new vm.Script(code, { filename: 'metamorphosis.js' }).runInContext(ctx);
-  return { sb: sandbox, midi, display };
+  return {
+    sb: sandbox, midi, display, song, observers,
+    emitTempo: function (value, propName) {
+      song.tempo = Number(value);
+      const prop = propName || 'tempo';
+      for (const o of observers) {
+        if (o.property === 'tempo' && typeof o.cb === 'function') o.cb([prop, String(value)]);
+      }
+    }
+  };
 }
 
 function setParams(sb, obj) {
@@ -593,6 +615,117 @@ test('sequenceCycle: random configs match brute-force minimality', () => {
   }
   assert(checked >= 60, 'enough random configs, got ' + checked);
   sb.panic();
+});
+
+// --- 4. live tempo tracking (LiveAPI observer + phase-preserving reschedule)
+const TEMPO_PARAMS = {
+  octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, driftbars: 0, driftsteps: 1,
+  aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
+  bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12
+};
+function hookNoteOnTimes(sb, getNow) {
+  const times = [];
+  const orig = sb.outlet;
+  sb.outlet = function () {
+    const a = Array.prototype.slice.call(arguments);
+    if (a[0] === 0 && (a[1] & 0xF0) === 0x90 && a[3] > 0) times.push(getNow());
+    return orig.apply(null, arguments);
+  };
+  return times;
+}
+test('live tempo: observer registered once on bang and updates BPM while idle', () => {
+  const h = loadEngine();
+  const { sb, display, observers } = h;
+  sb.bang();
+  sb.bang();
+  eq(observers.length, 1, 'single tempo observer');
+  eq([observers[0].path, observers[0].property], ['live_set', 'tempo']);
+  h.emitTempo(90);
+  eq(lastState(display).bpm, 90);
+  h.emitTempo(137.5);
+  eq(lastState(display).bpm, 137.5);
+  // ["id", N], other properties and out-of-range values are ignored
+  observers[0].cb(['id', '42']);
+  observers[0].cb(['mute', '1']);
+  observers[0].cb(['tempo', '5']);
+  observers[0].cb(['tempo', '2000']);
+  observers[0].cb(['tempo', 'abc']);
+  eq(lastState(display).bpm, 137.5);
+  // numeric value and single-value callback form
+  observers[0].cb(['tempo', 100]);
+  eq(lastState(display).bpm, 100);
+  sb.onTempoProp([110]);
+  eq(lastState(display).bpm, 110);
+});
+test('live tempo: change during start delay keeps fixed startMs', () => {
+  const h = loadEngine();
+  const { sb, midi } = h;
+  setParams(sb, TEMPO_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sb.bang();
+  sb.noteOn(60, 100, 0);
+  fakeNow = 10;
+  h.emitTempo(60);
+  eq(sb.startMs, 25, '25 ms chord-collection delay is not scaled');
+  for (fakeNow = 0; fakeNow <= 530; fakeNow += 4) sb.tick();
+  const ons = midi.filter(m => (m[0] & 0xF0) === 0x90 && m[2] > 0).length;
+  eq(ons, 2, 'k=0 at 25 ms and k=1 at 525 ms at 60 BPM');
+});
+test('live tempo: mid-step slowdown preserves phase and beat continuity', () => {
+  const h = loadEngine();
+  const { sb, midi, display } = h;
+  setParams(sb, TEMPO_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sb.bang();
+  const times = hookNoteOnTimes(sb, () => fakeNow);
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  for (fakeNow = 0; fakeNow <= 148; fakeNow += 4) sb.tick(); // k=0 fired at t=28
+  fakeNow = 150;
+  h.emitTempo(60);
+  let st = lastState(display);
+  eq([st.bpm, st.beat, st.bar], [60, 0.25, 0], 'beat continuous at change');
+  fakeNow = 250; sb.tick();
+  st = lastState(display);
+  eq([st.bpm, st.beat, st.bar], [60, 0.35, 0], 'beat advances at new tempo');
+  for (fakeNow = 254; fakeNow <= 1410; fakeNow += 4) sb.tick();
+  // startMs re-anchored to -100: k=1..3 due at 400/900/1400 -> ticks 402/902/1402
+  eq(times, [28, 402, 902, 1402]);
+  eq(midi.filter(m => (m[0] & 0xF0) === 0x90 && m[2] > 0).map(m => m[1]).slice(0, 4), [60, 64, 60, 64]);
+  eq([...new Set(lastState(display).tr.a.map(e => e[0]))], [0, 1, 2, 3], 'no skipped steps');
+});
+test('live tempo: mid-step speedup preserves phase without skipping steps', () => {
+  const h = loadEngine();
+  const { sb, display } = h;
+  setParams(sb, TEMPO_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sb.bang();
+  const times = hookNoteOnTimes(sb, () => fakeNow);
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  for (fakeNow = 0; fakeNow <= 148; fakeNow += 4) sb.tick(); // k=0 at t=28
+  fakeNow = 150;
+  h.emitTempo(240);
+  // startMs re-anchored to 87.5: k=1 due 212.5 (tick 214), k=2 at 337.5 (338), k=3 at 462.5 (tick 462)
+  for (fakeNow = 150; fakeNow <= 470; fakeNow += 4) sb.tick();
+  eq(times, [28, 214, 338, 462], 'k=1 must not be skipped');
+  eq([...new Set(lastState(display).tr.a.map(e => e[0]))], [0, 1, 2, 3]);
+  eq(lastState(display).bpm, 240);
+});
+test('live tempo: sounding note-offs scale with tempo (Gate stays % of step)', () => {
+  const h = loadEngine();
+  const { sb, midi } = h;
+  setParams(sb, TEMPO_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sb.bang();
+  sb.noteOn(60, 100, 0);
+  for (fakeNow = 0; fakeNow <= 28; fakeNow += 4) sb.tick(); // k=0 at t=28
+  eq(sb.active.length, 1);
+  eq(sb.active[0].offAt, 153, '50% of 250 ms step after t=28');
+  fakeNow = 78;
+  h.emitTempo(60); // remaining 75 ms stretches x2 -> off at 78 + 150 = 228
+  eq(sb.active[0].offAt, 228);
+  for (fakeNow = 80; fakeNow <= 232; fakeNow += 4) sb.tick();
+  eq(sb.active.length, 0, 'note released at rescaled off time');
+  eq(midi.filter(m => (m[0] & 0xF0) === 0x80).length, 1);
 });
 
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
