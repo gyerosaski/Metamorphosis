@@ -7,6 +7,8 @@
 <meta name="description" content="Interaktywna dokumentacja urządzenia Metamorphosis (Max for Live): wierna replika interfejsu, dwa piano rolle, pięć przepisów z albumu Philip Glass Solo Piano oraz dwa walkthroughy z sekcji B Einstein on the Beach (Knee Play 2): On the Beach i Telescoping.">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1018'/%3E%3Crect x='7' y='17' width='4' height='8' rx='1.5' fill='%23f5ad55'/%3E%3Crect x='14' y='8' width='4' height='17' rx='1.5' fill='%237b9cff'/%3E%3Crect x='21' y='13' width='4' height='12' rx='1.5' fill='%2303c3d5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/live-ui/fonts.css">
+<link rel="stylesheet" href="vendor/live-ui/live-ui.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -32,7 +34,7 @@
       </div>
 
       <section class="device-arena" id="deviceArena" aria-label="Interaktywne urządzenie Metamorphosis">
-        <div class="device-viewport" id="deviceViewport"><div id="device"></div></div>
+        <div class="device-viewport live-ui-viewport" id="deviceViewport"><div id="device"></div></div>
       </section>
 
       <div class="studio" id="studio" aria-label="Studio: akord wejściowy i wygenerowany przebieg">
@@ -60,6 +62,11 @@
 <script src="model.js"></script>
 <script src="content.js"></script>
 <script src="timeline.js"></script>
+<script src="vendor/live-ui/live-ui-theme.js"></script>
+<script src="vendor/live-ui/live-ui-draw.js"></script>
+<script src="vendor/live-ui/live-ui-display.js"></script>
+<script src="vendor/live-ui/live-ui-device.js"></script>
+<script src="panel.js"></script>
 <script src="device.js"></script>
 <script src="studio.js"></script>
 <script src="app.js"></script>

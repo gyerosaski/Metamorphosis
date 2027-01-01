@@ -8,7 +8,7 @@
   var M = root.MetamorphosisModel;
   var T = root.MetamorphosisTimeline;
   var C = root.MetamorphosisContent;
-  var Tooltip = root.MorphTooltip;
+  var Tooltip = (root.LiveUI && root.LiveUI.Tooltip) || root.MorphTooltip;
   var SNAP = 0.25;
   var ROW_H_MAX = 6.4;
   var KEYS_W = 46;
@@ -1114,7 +1114,7 @@
       S.k = l2.length; S.lad = l2;
       S.nomA = M.activeCountAtBar(p, 0); S.effA = l2.length ? Math.min(l2.length, S.nomA) : S.nomA;
       S.cyc = M.sequenceCycle(p, l2.length, bpb);
-      var pv = T.previewHeld(p, ch, this.bpm, bpb, 2);
+      var pv = T.previewHeld(p, ch, this.bpm, bpb, 1);
       S.pv = { a: pv.a, b: pv.b };
     }
     return S;

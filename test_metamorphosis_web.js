@@ -12,6 +12,7 @@ const assert = require('assert');
 const M = require('./docs/model.js');
 const T = require('./docs/timeline.js');
 const C = require('./docs/content.js');
+const P = require('./docs/panel.js');
 
 let passed = 0;
 const failures = [];
@@ -382,6 +383,92 @@ test('analiza źródłowa i materiał Glass są opisane', () => {
   const fs = require('fs'), path = require('path');
   const md = fs.readFileSync(path.join(__dirname, 'docs', 'analiza_midi_glass.md'), 'utf8');
   assert(md.indexOf('Metamorphosis Three') >= 0 && md.indexOf('Block') >= 0);
+});
+
+test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () => {
+  // Paleta natywnych kontrolek (zmierzona w Live 12.4.17, domyślny ciemny motyw).
+  assert.deepStrictEqual(P.COLORS.bg, [52, 52, 52]);
+  assert.deepStrictEqual(P.COLORS.accentA, [255, 173, 86]);
+  assert.deepStrictEqual(P.COLORS.accentB, [3, 195, 213]);
+  assert.deepStrictEqual(P.COLORS.accentN, [131, 131, 131]);
+  assert.deepStrictEqual(P.COLORS.sep, [40, 40, 40]);
+  assert.deepStrictEqual(P.COLORS.menuBg, [29, 29, 29]);
+  assert.deepStrictEqual(P.COLORS.ctrlBorder, [9, 9, 9]);
+  assert.deepStrictEqual(P.LCD_COLORS.bg, [15, 15, 15]);
+  assert.deepStrictEqual(P.LCD_COLORS.frame, [64, 64, 64]);
+  assert.deepStrictEqual(P.LCD_COLORS.title, [216, 216, 216]);
+  // 22 parametry: każdy ma geometrię w panelu i w content.js, w tym samym miejscu.
+  const allPanel = Object.assign({}, P.DIAL_DEFS, P.MENU_DEFS, P.TAB_DEFS, P.TOGGLE_DEFS);
+  const allContent = Object.assign({}, C.device.dials, C.device.menus, C.device.tabs, C.device.toggles);
+  assert.strictEqual(Object.keys(allPanel).length, 22);
+  M.PARAMS.forEach(p => {
+    assert(allPanel[p.key], 'brak kontrolki w panelu: ' + p.key);
+    assert.deepStrictEqual(allPanel[p.key].rect, allContent[p.key], 'rect różni się od content.js: ' + p.key);
+  });
+  // Separatory, paski i zakładki widoku: dokładne współrzędne renderu Live.
+  assert.deepStrictEqual(P.GEOM.hSeparators, [[248, 58, 505, 2], [248, 110, 505, 2], [248, 162, 505, 2]]);
+  assert.deepStrictEqual(P.GEOM.vSeparator, [634, 8, 2, 47]);
+  assert.deepStrictEqual(P.GEOM.hSeparators, C.device.separators.h);
+  assert.deepStrictEqual(P.GEOM.vSeparator, C.device.separators.v);
+  assert.deepStrictEqual(P.GEOM.bars.A.full, [243, 61, 1, 45]);
+  assert.deepStrictEqual(P.GEOM.bars.B.full, [243, 113, 1, 45]);
+  assert.deepStrictEqual(C.device.viewTabs, { pattern: [16, 14, 56, 18], ladder: [76, 14, 56, 18] });
+  assert.strictEqual(P.CAPTION_DEFS.length, 8);
+  // Formaty wartości na natywnych kontrolkach (bez "Off", "+0 st", "90%").
+  assert.strictEqual(P.formatLiveValue('driftbars', 0), '0');
+  assert.strictEqual(P.formatLiveValue('driftbars', 4), '4');
+  assert.strictEqual(P.formatLiveValue('agate', 90), '90 %');
+  assert.strictEqual(P.formatLiveValue('bgate', 55), '55 %');
+  assert.strictEqual(P.formatLiveValue('aoct', 0), '0');
+  assert.strictEqual(P.formatLiveValue('aoct', -2), '-2');
+  assert.strictEqual(P.formatLiveValue('boct', 2), '2');
+  assert.strictEqual(P.formatLiveValue('arate', 2), '1/8');
+  assert.strictEqual(P.formatLiveValue('aratemode', 1), 'Triplet');
+  assert.strictEqual(P.formatLiveValue('ashape', 2), 'UpDown');
+  assert.strictEqual(P.formatLiveValue('bshape', 11), 'Block');
+  assert.strictEqual(P.formatLiveValue('velocity', 96), '96');
+  assert.strictEqual(P.formatLiveValue('octaves', 2), '2');
+});
+
+test('panel.js: LCD Pattern rysuje okno 1 taktu, Ladder puste komunikaty', () => {
+  assert.strictEqual(P.PATTERN_BARS, 1);
+  assert.deepStrictEqual(P.PAT, { x0: 10, x1: 218, top: 35, bottom: 124 });
+  // Minimalny kontekst 2D nagrywający wywołania (bez DOM).
+  function recCtx() {
+    const lines = [], texts = [];
+    let cur = null;
+    const state = { font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', textAlign: 'left', textBaseline: 'alphabetic', letterSpacing: '0px' };
+    const ctx = new Proxy(state, {
+      get(t, prop) {
+        if (prop in t) return t[prop];
+        if (prop === 'measureText') return s => ({ width: String(s).length * 4 });
+        if (prop === 'moveTo') return (x, y) => { cur = [x, y]; };
+        if (prop === 'lineTo') return (x, y) => { if (cur) lines.push([cur[0], cur[1], x, y]); cur = [x, y]; };
+        if (prop === 'fillText') return (s, x, y) => { texts.push({ s: String(s), x, y }); };
+        return () => {};
+      },
+      set(t, prop, val) { t[prop] = val; return true; }
+    });
+    return { ctx, lines, texts };
+  }
+  const r = recCtx();
+  P.drawLCD(r.ctx, {
+    view: 'pattern', running: 0, k: 4, beatsPerBar: 4, aOn: 1, bOn: 1, effA: 4,
+    pv: { a: [[0, 0, 60, 0.5, 96, 0, 4, 4]], b: [] }, tr: { a: [], b: [] }, cyc: null, bar: 0
+  });
+  // Pionowe linie siatki: 1 takt 4/4 → 5 linii co 52 px (10, 62, 114, 166, 218).
+  const verticals = r.lines.filter(l => l[1] === P.PAT.top && l[3] === P.PAT.bottom).map(l => l[0]);
+  assert.deepStrictEqual(verticals, [10, 62, 114, 166, 218]);
+  // Ladder: brak akordu → Hold a chord; oba głosy off → Voices off.
+  const a = recCtx();
+  P.drawLCD(a.ctx, { view: 'ladder', k: 0, lad: [], aOn: 1, bOn: 1 });
+  assert(a.texts.some(t => t.s === 'Hold a chord'), 'brak komunikatu Hold a chord');
+  const b = recCtx();
+  P.drawLCD(b.ctx, { view: 'ladder', k: 4, lad: [60, 62, 64, 65], aOn: 0, bOn: 0 });
+  assert(b.texts.some(t => t.s === 'Voices off'), 'brak komunikatu Voices off');
+  // Stale 1-taktowe okno opisane też w content.js.
+  assert(!/okno 2 taktów/i.test(C.viewById.lcd.body), 'opis LCD nadal mówi o 2 taktach');
+  assert(/1 takt/i.test(C.viewById.lcd.body) || /1 taktu/i.test(C.viewById.lcd.body), 'opis LCD bez 1 taktu');
 });
 
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');

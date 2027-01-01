@@ -699,7 +699,7 @@
     }
     if (state.sheet || isField) return;
     // strzałki nie mogą przechwytywać edycji w rolce ani na kontrolkach
-    if (ev.target && ev.target.closest && ev.target.closest('.roll-input-svg, .ctl, .panel-foot, .sheet')) return;
+    if (ev.target && ev.target.closest && ev.target.closest('.roll-input-svg, .live-ui-ctl, .panel-foot, .sheet')) return;
     if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
       var delta = ev.key === 'ArrowRight' ? 1 : -1;
       if (state.panel.mode === 'walk') { ev.preventDefault(); goStep(delta); }

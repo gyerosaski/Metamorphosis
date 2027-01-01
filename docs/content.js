@@ -68,7 +68,14 @@
     },
     toggles: {
       aon: [273, 76, 22, 22], bon: [273, 128, 22, 22]
-    }
+    },
+    viewTabs: { pattern: [16, 14, 56, 18], ladder: [76, 14, 56, 18] },
+    captions: [
+      [248, 79, 10, 16], [310, 61, 52, 14], [377, 61, 108, 14], [500, 61, 64, 14],
+      [248, 131, 10, 16], [310, 113, 52, 14], [377, 113, 108, 14], [500, 113, 64, 14]
+    ],
+    separators: { h: [[248, 58, 505, 2], [248, 110, 505, 2], [248, 162, 505, 2]], v: [634, 8, 2, 47] },
+    bars: { a: { full: [243, 61, 1, 45], half: [[242, 61, 1, 45], [244, 61, 1, 45]] }, b: { full: [243, 113, 1, 45], half: [[242, 113, 1, 45], [244, 113, 1, 45]] } }
   };
 
   var VIEWS = [
@@ -77,7 +84,7 @@
       region: [8, 8, 228, 152], zoomable: true,
       info: 'Panel urządzenia: przebieg nut w czasie albo drabina akordu.',
       lead: 'Dwa widoki tego samego panelu: Pattern pokazuje historię i podgląd przebiegu, Ladder — stopnie akordu i ostatnio zagrane nuty A/B. Domyślnie otwarty jest Pattern.',
-      body: 'Pattern rysuje okno 2 taktów: lewa część to zagrane nuty, prawa to podgląd kolejnych kroków. Ladder buduje wizualną drabinę z trzymanego akordu (akord × Octaves). Jasne kafle to aktywne stopnie, ciemne — nieaktywne; żółty znacznik pod kaflem należy do głosu A, cyjanowy nad kaflem do B. W stopce zobaczysz Idle albo Run · BPM oraz licznik intro k/pre lub bar c/L.',
+      body: 'Pattern rysuje okno 1 taktu: w trakcie gry lewa połowa to historia zagranych nut z ostatniego pół taktu, a prawa — podgląd nadchodzącego pół taktu. Po zatrzymaniu widać podgląd pierwszego taktu. Ladder buduje wizualną drabinę z trzymanego akordu (akord × Octaves). Jasne kafle to aktywne stopnie, ciemne — nieaktywne; żółty znacznik pod kaflem należy do głosu A, cyjanowy nad kaflem do B. W stopce zobaczysz Idle albo Run · BPM oraz licznik intro k/pre lub bar c/L.',
       tips: [
         'Kliknij zakładkę Pattern albo Ladder również w powiększeniu LCD.',
         'W trybie podglądu (po zatrzymaniu) LCD pokazuje symulowany akord z pozycji playheada; w Live akord jest trzymany tylko wtedy, gdy gra klip.',
@@ -591,7 +598,7 @@
         },
         {
           id: 'lcd', title: 'Odczytaj LCD i dolną rolkę', kicker: 'Krok 4 · Odczyt',
-          lead: 'LCD pokazuje przebieg lub drabinę w skali dwóch taktów, a rolka — cały klip.',
+          lead: 'LCD pokazuje przebieg lub drabinę w skali jednego taktu, a rolka — cały klip.',
           body: 'Panel LCD domyślnie otwiera Pattern: po lewej stronie playheada są nuty już zagrane, po prawej podgląd kolejnych kroków. Kliknij Ladder, aby zobaczyć drabinę akordu i znaczniki A/B. Żółty to głos A, cyjanowy B. W dolnym piano rollu najedź na nutę, aby zobaczyć jej pochodzenie: stopień drabiny, krok, fazę i velocity.',
           html: '<p>W stopce LCD zobaczysz `Run · BPM` oraz licznik cyklu: `intro k/pre` w czasie dochodzenia do Target, a potem `bar c/L` w powtarzalnym cyklu.</p>',
           focus: 'lcd', apply: null
