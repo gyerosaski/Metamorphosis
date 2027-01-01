@@ -51,6 +51,8 @@
         return String(clampInt(value, -2, 2));
       case 'octaves':
         return String(clampInt(value, 1, 3));
+      case 'hold':
+        return value ? 'On' : 'Off';
       default:
         return UI.formatInt(value);
     }
@@ -87,8 +89,10 @@
   };
 
   var TOGGLE_DEFS = {
-    aon: { rect: [273, 76, 22, 22], accent: 'A' },
-    bon: { rect: [273, 128, 22, 22], accent: 'B' }
+    aon: { rect: [273, 76, 22, 22], accent: 'A', label: 'A On' },
+    bon: { rect: [273, 128, 22, 22], accent: 'B', label: 'B On' },
+    // Hold: display-style text button (not a square toggle), neutral grey states.
+    hold: { rect: [164, 14, 64, 18], accent: 'N', label: 'Hold', header: true, button: true }
   };
 
   // live.comment: tekst z 4 px marginesu, linia bazowa zmierzona.
@@ -159,6 +163,7 @@
       UI.drawTab(ctx, td.rect, { options: td.options, index: p[tk], accent: td.accent });
     }
     for (var gk in TOGGLE_DEFS) if (Object.prototype.hasOwnProperty.call(TOGGLE_DEFS, gk)) {
+      if (TOGGLE_DEFS[gk].header) continue; // rysowany nad LCD (nagłówek wella)
       UI.drawToggle(ctx, TOGGLE_DEFS[gk].rect, !!p[gk], TOGGLE_DEFS[gk].accent);
     }
   }
@@ -184,7 +189,7 @@
     running: 0, bar: 0, beat: 0, effA: 2, k: 0, nomA: 2,
     start: 2, target: 6, drift: 0, driftSteps: 1, driftBars: 4, evolveBars: 2,
     octaves: 2, agate: 70, bgate: 55, aoct: 0, boct: 0, velocity: 96, accent: 12,
-    aOn: 1, bOn: 1, aRate: '1/8', bRate: '1/16', aRateMode: 'Straight', bRateMode: 'Straight',
+    aOn: 1, bOn: 1, hold: 0, aRate: '1/8', bRate: '1/16', aRateMode: 'Straight', bRateMode: 'Straight',
     aShape: 'Up', bShape: 'UpDown', aPhase: 0, bPhase: 0, bPhaseStatic: 0,
     aLast: -1, bLast: -1, aNote: -1, bNote: -1,
     bpm: 120, beatsPerBar: 4,
@@ -303,6 +308,21 @@
       UI.rgb(active === 'ladder' ? C.title : C.zombie), 9.6, 400, 'center');
   }
 
+  // Przycisk Hold w stylu displayu stockowego Arpeggiatora: prostokąt, ramka,
+  // neutralne szarości (off: ciemny + szara ramka/etykieta; on: szare wypełnienie + ciemna etykieta).
+  function drawHoldButton(ctx, rect, on, C) {
+    var x = rect[0], y = rect[1], w = rect[2], h = rect[3];
+    if (on) {
+      UI.fillRound(ctx, x, y, w, h, 2.0, UI.rgb(C.title));
+      UI.strokeRound(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 2.0, UI.rgb(C.title), 1.0);
+      UI.text(ctx, 'Hold', x + w / 2, y + 12.4, UI.rgb(C.bg), 9.6, 500, 'center');
+    } else {
+      UI.fillRound(ctx, x, y, w, h, 2.0, UI.rgb(C.bg));
+      UI.strokeRound(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 2.0, UI.rgb(C.zombie), 1.0);
+      UI.text(ctx, 'Hold', x + w / 2, y + 12.4, UI.rgb(C.title), 9.6, 400, 'center');
+    }
+  }
+
   function drawLCD(ctx, state) {
     var S = {};
     var k;
@@ -318,14 +338,23 @@
     if (S.view === 'pattern') drawPatternBody(ctx, S, C);
     else drawLadderBody(ctx, S, C);
     drawLcdFooter(ctx, S, C);
+    // Hold rysowany nad wella jak natywny przycisk displayu (device [164,14] -> LCD [156,6]).
+    var hr = TOGGLE_DEFS.hold.rect;
+    drawHoldButton(ctx, [hr[0] - 8, hr[1] - 8, hr[2], hr[3]], !!S.hold, C);
   }
 
   // Rysuje całe urządzenie (panel + LCD) na jednym kontekście — pomocnicze dla testów.
   function drawAll(ctx, params, lcdState) {
-    drawPanel(ctx, params);
+    var p = params || {};
+    drawPanel(ctx, p);
+    var st = {};
+    if (lcdState && typeof lcdState === 'object') {
+      for (var k in lcdState) if (Object.prototype.hasOwnProperty.call(lcdState, k)) st[k] = lcdState[k];
+    }
+    if (p.hold !== undefined) st.hold = p.hold ? 1 : 0;
     ctx.save();
     ctx.translate(8, 8);
-    drawLCD(ctx, lcdState);
+    drawLCD(ctx, st);
     ctx.restore();
   }
 

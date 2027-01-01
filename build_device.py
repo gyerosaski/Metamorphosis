@@ -1,8 +1,8 @@
 """Build Metamorphosis.amxd (Max for Live MIDI Effect, legacy ampf/ptch container).
 
 Native-first UI for Live 12:
-- 22 native live.* parameters (14 dials, 4 menus, 2 tabs, 2 toggles) with native
-  labels, values and units,
+- 23 native live.* parameters (14 dials, 4 menus, 2 tabs, 2 toggles, 1 display
+  button) with native labels, values and units,
 - no fixed colors on native controls; Process/Output use Live's neutral default theme,
   Voice A / Voice B use dynamic theme accents (live_lcd_control_fg / _alt),
 - LCD chrome/status that would collide with Voice A yellow (active view tab
@@ -15,8 +15,8 @@ Native-first UI for Live 12:
   is disabled),
 - English UI text and Polish Info View annotations on every control.
 
-Layout: hero on the left (228x152), three control bands on the right:
-Process + Output, Voice A, Voice B (all 22 parameters always visible, no pages).
+Layout: hero on the left (228x152, with Hold toggle in the LCD header), three control
+bands on the right: Process + Output, Voice A, Voice B (all 23 parameters always visible, no pages).
 
 Uruchomienie (z dowolnego katalogu):
     python build_device.py
@@ -150,6 +150,10 @@ ANNOTATIONS = {
         "Akcent pierwszego stopnia",
         "Ustawia wartość dodawaną do velocity, gdy grany jest pierwszy stopień drabiny: od 0 do 40. Wartość 0 wyłącza akcentowanie.",
     ),
+    "hold": (
+        "Podtrzymanie akordu",
+        "Włącza podtrzymanie: po puszczeniu klawiszy arpeggio gra dalej zapamiętany akord. Kolejny klawisz po puszczeniu wszystkich nut zastępuje akord, a gdy trzymasz jakiś klawisz, nowe nuty dodają się, a powtórzone usuwają.",
+    ),
 }
 
 # Info View dla płaskich, nieparametrycznych przycisków widoku hero (live.text).
@@ -183,7 +187,7 @@ def dial_rect(x, y, w=48.0):
     return [float(x), float(y), float(w), DIAL_H]
 
 
-# Control definitions in Live parameter order (22 parameters).
+# Control definitions in Live parameter order (23 parameters).
 DIAL_SPECS = [
     # key, jsname, longname, shortname, min, max, init, rect, accent, unitstyle
     # Top row: five Process dials 50 px with 15 px gaps (248..558), then
@@ -230,6 +234,11 @@ TOGGLE_SPECS = [
     ("aon", "aon", "A On", "A On", 1, [273.0, ROW_Y[1] + 16.0, TOGGLE, TOGGLE], "A"),
     ("bon", "bon", "B On", "B On", 1, [273.0, ROW_Y[2] + 16.0, TOGGLE, TOGGLE], "B"),
 ]
+
+# Performance latch (stock Arpeggiator presentation): rectangular display button
+# in the LCD header, right of Pattern/Ladder. It is the 23rd Live parameter and
+# uses neutral LCD greys only, so it never collides with Voice A/B colour codes.
+HOLD_RECT = [164.0, 14.0, 64.0, 18.0]
 
 # One caption per control/group (English, native live.comment, theme text color).
 # Top row has no captions. Voice rows: A/B is the first item in the row (10 px),
@@ -464,6 +473,59 @@ class Patcher:
         self.connect(pre, 0, "engine_js", 0)
         return tid
 
+    def live_hold_button(self, order):
+        """Stock-Arpeggiator-style Hold display button (real 23rd Live parameter).
+
+        Neutral grey only: off = dark LCD fill, dim grey border, bright grey label;
+        on = bright grey fill + dark label. Never uses Voice A/B accent tokens.
+        """
+        title, body = ANNOTATIONS["hold"]
+        hid = "param_hold"
+        colors = {
+            "bgcolor": ("live_lcd_bg", LCD_BG_FALLBACK),
+            "activebgcolor": ("live_lcd_bg", LCD_BG_FALLBACK),
+            "bgoncolor": ("live_lcd_title", CAPTION_FALLBACK),
+            "activebgoncolor": ("live_lcd_title", CAPTION_FALLBACK),
+            "bordercolor": ("live_lcd_control_fg_zombie", [0.549, 0.549, 0.549, 1.0]),
+            "focusbordercolor": ("live_lcd_title", CAPTION_FALLBACK),
+            "textcolor": ("live_lcd_title", CAPTION_FALLBACK),
+            "activetextcolor": ("live_lcd_title", CAPTION_FALLBACK),
+            "textoffcolor": ("live_lcd_title", CAPTION_FALLBACK),
+            "activetextoncolor": ("live_lcd_bg", LCD_BG_FALLBACK),
+        }
+        b = {
+            "annotation": body,
+            "annotation_name": title,
+            "appearance": 0,
+            "fontname": MONO_FONT,
+            "fontsize": 9.0,
+            "id": hid,
+            "maxclass": "live.text",
+            "mode": 1,
+            "numinlets": 1,
+            "numoutlets": 2,
+            "outlettype": ["", ""],
+            "parameter_enable": 1,
+            "patching_rect": [30.0 + (order % 10) * 76.0, 360.0 + (order // 10) * 64.0, HOLD_RECT[2], HOLD_RECT[3]],
+            "presentation": 1,
+            "presentation_rect": list(HOLD_RECT),
+            "rounded": 2.0,
+            "saved_attribute_attributes": {
+                "valueof": self._valueof("Hold", "Hold", 0, 1, 0, 2, order, ["Off", "On"]),
+            },
+            "text": "Hold",
+            "texton": "Hold",
+            "varname": "param_hold",
+        }
+        for key, (token, fallback) in colors.items():
+            b[key] = list(fallback)
+            b["saved_attribute_attributes"][key] = {"expression": "themecolor." + token}
+        self.add_box(b)
+        pre = self.prepend("hold")
+        self.connect(hid, 0, pre, 0)
+        self.connect(pre, 0, "engine_js", 0)
+        return hid
+
     def live_comment(self, cid, text, rect, fontsize, fontname):
         b = {
             "fontname": fontname,
@@ -497,7 +559,7 @@ class Patcher:
         title, body = VIEW_ANNOTATIONS[annotation_key]
         # UI-only radio tab: live.text needs parameter_enable=1 for its on-state to
         # update from messages (verified in Live 12.4.17), but Parameter Visibility
-        # Hidden (parameter_invisible inside valueof) keeps it out of Live's 22 params.
+        # Hidden (parameter_invisible inside valueof) keeps it out of Live's 23 params.
         is_pattern = (bid == "view_pattern")
         sa = {
             "valueof": {
@@ -508,7 +570,7 @@ class Patcher:
                 "parameter_mmax": 1.0,
                 "parameter_initial_enable": 1,
                 "parameter_initial": [1 if is_pattern else 0],
-                "parameter_order": 22 if is_pattern else 23,
+                "parameter_order": 23 if is_pattern else 24,
                 "parameter_modmode": 0,
                 "parameter_unitstyle": 0.0,
                 "parameter_enum": ["Off", "On"],
@@ -620,7 +682,8 @@ def build() -> dict:
     p.connect(engine, 1, hero, 0)
     p.connect(livecolors, 1, hero, 0)
 
-    # 3) Controls in Live parameter order (22 parameters).
+    # 3) Controls in Live parameter order (23 parameters; Hold appended last so
+    # existing automation/LOM parameter indices stay stable).
     ordered_controls = [
         ("dial", DIAL_SPECS[0]), ("dial", DIAL_SPECS[1]), ("dial", DIAL_SPECS[2]),
         ("dial", DIAL_SPECS[3]), ("dial", DIAL_SPECS[4]), ("dial", DIAL_SPECS[5]),
@@ -629,7 +692,7 @@ def build() -> dict:
         ("dial", DIAL_SPECS[8]), ("toggle", TOGGLE_SPECS[1]), ("menu", MENU_SPECS[2]),
         ("tab", TAB_SPECS[1]), ("menu", MENU_SPECS[3]), ("dial", DIAL_SPECS[9]),
         ("dial", DIAL_SPECS[10]), ("dial", DIAL_SPECS[11]), ("dial", DIAL_SPECS[12]),
-        ("dial", DIAL_SPECS[13]),
+        ("dial", DIAL_SPECS[13]), ("hold", None),
     ]
     for order, (kind, spec) in enumerate(ordered_controls):
         if kind == "dial":
@@ -640,6 +703,8 @@ def build() -> dict:
             p.live_tab(spec, order)
         elif kind == "toggle":
             p.live_toggle(spec, order)
+        elif kind == "hold":
+            p.live_hold_button(order)
         else:
             raise AssertionError("unknown control kind: %r" % (kind,))
 
@@ -770,12 +835,12 @@ def pack_amxd(patcher: dict) -> bytes:
     return header + struct.pack("<I", len(payload)) + payload
 
 
-CONTROL_CLASSES = ("live.dial", "live.menu", "live.toggle", "live.tab")
+CONTROL_CLASSES = ("live.dial", "live.menu", "live.toggle", "live.tab", "live.text")
 EXPECTED_SHORTNAMES = [
     "Octaves", "Start", "Target", "Evolve", "Drift Bars", "Drift Steps",
     "A On", "A Rate", "A Rate Mode", "A Shape", "Phase", "Gate", "Octave",
     "B On", "B Rate", "B Rate Mode", "B Shape", "Phase", "Gate", "Octave",
-    "Velocity", "Accent",
+    "Velocity", "Accent", "Hold",
 ]
 PL_CHARS = set("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ")
 COLOR_KEYS = (
@@ -844,14 +909,14 @@ def validate(patcher: dict) -> None:
     assert any(pl["patchline"]["source"] == [lc_ids[0], 1] and pl["patchline"]["destination"] == [hero_id, 0]
                for pl in patcher["lines"]), "live.colors right outlet must bang hero"
 
-    # 22 Live parameters in stable order + Polish Info View + native-first styling.
+    # 23 Live parameters in stable order + Polish Info View + native-first styling.
     def hidden_param(b):
         return bool(b.get("saved_attribute_attributes", {}).get("valueof", {}).get("parameter_invisible"))
 
     param_controls = [b for b in boxes if b.get("parameter_enable") == 1 and not hidden_param(b)]
-    controls = [b for b in boxes if b.get("maxclass") in CONTROL_CLASSES]
-    assert len(param_controls) == 22, f"expected 22 parameters, got {len(param_controls)}"
-    assert len(controls) == 22, f"expected 22 parameter controls, got {len(controls)}"
+    controls = [b for b in boxes if b.get("maxclass") in CONTROL_CLASSES and not hidden_param(b)]
+    assert len(param_controls) == 23, f"expected 23 parameters, got {len(param_controls)}"
+    assert len(controls) == 23, f"expected 23 parameter controls, got {len(controls)}"
     shortnames, longnames = [], []
     controls_by_short = {}
     for b in controls:
@@ -884,16 +949,46 @@ def validate(patcher: dict) -> None:
             assert b.get("fontname") == MONO_FONT, f"tab font: {label}"
         elif b["maxclass"] == "live.toggle":
             assert b.get("appearance") == 0, f"toggle appearance: {label}"
+        elif b["maxclass"] == "live.text":
+            assert b.get("appearance") == 0 and b.get("mode") == 1, f"Hold display button style: {label}"
+            assert b.get("fontname") == MONO_FONT, f"Hold button font: {label}"
         for key in COLOR_KEYS:
             if key in b:
                 assert _theme_expr(b, key).startswith("themecolor."), \
                     f"fixed color {key} on {label} (must bind themecolor.*)"
     assert shortnames == EXPECTED_SHORTNAMES, f"parameter order changed: {shortnames}"
-    assert len(set(longnames)) == 22, "parameter_longname values must be unique"
+    assert len(set(longnames)) == 23, "parameter_longname values must be unique"
     assert [b["maxclass"] for b in controls].count("live.dial") == 14
     assert [b["maxclass"] for b in controls].count("live.menu") == 4
     assert [b["maxclass"] for b in controls].count("live.toggle") == 2
     assert [b["maxclass"] for b in controls].count("live.tab") == 2
+    assert [b["maxclass"] for b in controls].count("live.text") == 1
+
+    # Hold: 23rd parameter, stock-Arpeggiator-style display button in the LCD header.
+    # Off = LCD bg + neutral grey border/label; On = neutral grey fill + dark label.
+    hold_box = controls_by_short["Hold"]
+    hold_vo = hold_box["saved_attribute_attributes"]["valueof"]
+    assert hold_box["maxclass"] == "live.text", "Hold must be a display-style live.text button"
+    assert hold_box["id"] == "param_hold" and hold_box["varname"] == "param_hold"
+    assert hold_box.get("text") == "Hold" and hold_box.get("texton") == "Hold"
+    assert hold_vo["parameter_enum"] == ["Off", "On"] and hold_vo["parameter_initial"] == [0], \
+        "Hold enum/default must be Off/On with Off default"
+    assert hold_vo["parameter_order"] == 22, "Hold must remain the last (23rd) parameter"
+    assert hold_box["presentation_rect"] == HOLD_RECT, "Hold button rect changed"
+    for key, token in (
+        ("bgcolor", "live_lcd_bg"), ("activebgcolor", "live_lcd_bg"),
+        ("bgoncolor", "live_lcd_title"), ("activebgoncolor", "live_lcd_title"),
+        ("bordercolor", "live_lcd_control_fg_zombie"), ("focusbordercolor", "live_lcd_title"),
+        ("textcolor", "live_lcd_title"), ("activetextcolor", "live_lcd_title"),
+        ("textoffcolor", "live_lcd_title"), ("activetextoncolor", "live_lcd_bg"),
+    ):
+        assert _theme_expr(hold_box, key) == "themecolor." + token, \
+            f"Hold {key} must use neutral LCD token {token}"
+    assert not any(k in hold_box for k in COLOR_KEYS if not _theme_expr(hold_box, k).startswith("themecolor.")), \
+        "Hold button has fixed colors"
+    for forbidden in ("live_lcd_control_fg", "live_lcd_control_fg_alt", "live_control_fg"):
+        assert not any(_theme_expr(hold_box, k) == "themecolor." + forbidden for k in COLOR_KEYS), \
+            f"Hold must not use voice/global accent token {forbidden}"
 
     # Units: Gate in %, everything else native.
     for prefix in ("A", "B"):
@@ -948,6 +1043,7 @@ def validate(patcher: dict) -> None:
         "Process/Output captions removed: top row is one merged neutral section"
     assert "Voice A" not in cap_texts and "Voice B" not in cap_texts, "voice section captions removed"
     assert "On" not in cap_texts, "toggle captions are A/B, not On"
+    assert "Hold" not in cap_texts, "Hold label is part of the display button, not a caption"
     assert cap_texts.count("A") == 1 and cap_texts.count("B") == 1, "expected one A and one B toggle label"
     for prefix, row in (("A", ROW_Y[1]), ("B", ROW_Y[2])):
         menus = [controls_by_short[prefix + " Rate"], controls_by_short[prefix + " Shape"]]
@@ -1049,8 +1145,11 @@ def validate(patcher: dict) -> None:
 
     # Flat, non-parameter Pattern/Ladder radio tabs: active label colour in the
     # native control + persistent hero-drawn frame; native focus border is off.
-    view_buttons = [b for b in boxes if b.get("maxclass") == "live.text"]
-    assert len(view_buttons) == 2, f"expected 2 view buttons, got {len(view_buttons)}"
+    # Hold is a separate, visible live.text parameter button and must not be here.
+    view_buttons = [b for b in boxes if b.get("maxclass") == "live.text" and hidden_param(b)]
+    assert len(view_buttons) == 2, f"expected 2 hidden view buttons, got {len(view_buttons)}"
+    assert len([b for b in visible if b.get("maxclass") == "live.text"]) == 3, \
+        "expected 3 live.text buttons (Pattern, Ladder, Hold)"
 
     def linked(src, out, dst, inn):
         return any(pl["patchline"]["source"] == [src, out] and pl["patchline"]["destination"] == [dst, inn]
@@ -1063,11 +1162,11 @@ def validate(patcher: dict) -> None:
         "view_pattern": dict(text="Pattern", cmd="prepend viewpattern", sel="sel_view_pattern",
                              restore="msg_view_pattern_restore", other_off="msg_view_ladder_off",
                              init="msg_init_view_pattern", init_text="set 1", other="view_ladder",
-                             rect=[16.0, 14.0, 56.0, 18.0], initial=1, order=22),
+                             rect=[16.0, 14.0, 56.0, 18.0], initial=1, order=23),
         "view_ladder": dict(text="Ladder", cmd="prepend viewladder", sel="sel_view_ladder",
                             restore="msg_view_ladder_restore", other_off="msg_view_pattern_off",
                             init="msg_init_view_ladder", init_text="set 0", other="view_pattern",
-                            rect=[76.0, 14.0, 56.0, 18.0], initial=0, order=23),
+                            rect=[76.0, 14.0, 56.0, 18.0], initial=0, order=24),
     }
     assert [b["id"] for b in view_buttons] == ["view_pattern", "view_ladder"], \
         "Pattern must be the first (left) view tab, Ladder the second (right)"
@@ -1121,7 +1220,7 @@ def validate(patcher: dict) -> None:
 
     # Hero JS exists next to the device.
     assert (HERE / HERO_JS).is_file(), f"missing hero script {HERO_JS}"
-    print("sanity: v8ui hero + theme colors + 22 native controls + color-coded voices + "
+    print("sanity: v8ui hero + theme colors + 23 native controls + color-coded voices + "
           "6 separators (incl. Process/Output) + flat view buttons + Polish Info View + 3-band layout")
 
 

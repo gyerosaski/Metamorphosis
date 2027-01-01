@@ -542,7 +542,7 @@
   function renderSheet() {
     if (!state.sheet) return;
     var s = state.sheet;
-    var tabs = [['params', 'Parametry (22)'], ['rules', 'Zasady i kształty']];
+    var tabs = [['params', 'Parametry (' + M.PARAMS.length + ')'], ['rules', 'Zasady i kształty']];
     var tabsHtml = tabs.map(function (t) {
       return '<button type="button" role="tab" class="sheet-tab' + (s.type === t[0] ? ' active' : '') + '" aria-selected="' + (s.type === t[0]) + '" data-sheet-tab="' + t[0] + '">' + t[1] + '</button>';
     }).join('');

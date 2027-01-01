@@ -36,7 +36,8 @@
     bgate: ['Długość nut głosu B', 'Ustawia długość nut głosu B jako procent kroku: od 5 do 200%. Wartości powyżej 100% powodują nakładanie się kolejnych nut (legato).'],
     boct: ['Transpozycja oktawowa głosu B', 'Przesuwa głos B w górę lub w dół o wybraną liczbę oktaw: od -2 do +2. Wartość 0 pozostawia nuty na pierwotnej wysokości.'],
     velocity: ['Bazowe velocity nut', 'Ustawia podstawowe velocity generowanych nut: od 1 do 127. Do tej wartości dodawany jest Accent, gdy nuta wypada na pierwszym stopniu drabiny.'],
-    accent: ['Akcent pierwszego stopnia', 'Ustawia wartość dodawaną do velocity, gdy grany jest pierwszy stopień drabiny: od 0 do 40. Wartość 0 wyłącza akcentowanie.']
+    accent: ['Akcent pierwszego stopnia', 'Ustawia wartość dodawaną do velocity, gdy grany jest pierwszy stopień drabiny: od 0 do 40. Wartość 0 wyłącza akcentowanie.'],
+    hold: ['Podtrzymanie akordu', 'Włącza podtrzymanie: po puszczeniu klawiszy arpeggio gra dalej zapamiętany akord. Kolejny klawisz po puszczeniu wszystkich nut zastępuje akord, a gdy trzymasz jakiś klawisz, nowe nuty dodają się, a powtórzone usuwają.']
   };
 
   M.PARAMS.forEach(function (p) {
@@ -67,7 +68,7 @@
       aratemode: [377, 77, 108, 20], bratemode: [377, 129, 108, 20]
     },
     toggles: {
-      aon: [273, 76, 22, 22], bon: [273, 128, 22, 22]
+      aon: [273, 76, 22, 22], bon: [273, 128, 22, 22], hold: [164, 14, 64, 18]
     },
     viewTabs: { pattern: [16, 14, 56, 18], ladder: [76, 14, 56, 18] },
     captions: [
@@ -88,9 +89,10 @@
       tips: [
         'Kliknij zakładkę Pattern albo Ladder również w powiększeniu LCD.',
         'W trybie podglądu (po zatrzymaniu) LCD pokazuje symulowany akord z pozycji playheada; w Live akord jest trzymany tylko wtedy, gdy gra klip.',
-        'Block rysuje kilka nut w tej samej kolumnie — to jeden krok, nie kilka kolejnych.'
+        'Block rysuje kilka nut w tej samej kolumnie — to jeden krok, nie kilka kolejnych.',
+        'Hold w nagłówku LCD podtrzymuje akord po puszczeniu klawiszy; wyłączenie Hold zatrzymuje zapamiętany przebieg.'
       ],
-      controls: []
+      controls: ['hold']
     },
     {
       id: 'process', num: 2, title: 'Process', short: 'Start → Target',
@@ -346,7 +348,7 @@
         id: 'params', title: 'Ustaw urządzenie', kicker: 'Parametry',
         lead: 'Ustaw parametry urządzenia dla tego przebiegu.',
         body: r.watch,
-        html: '<p>Kliknij <b>Ustaw parametry</b>, aby ustawić wszystkie 22 wartości dla tego przepisu. Następnie obejrzyj podświetlony fragment urządzenia i sprawdź, za co odpowiada każda kontrolka.</p>' +
+        html: '<p>Kliknij <b>Ustaw parametry</b>, aby ustawić wszystkie 23 wartości dla tego przepisu. Następnie obejrzyj podświetlony fragment urządzenia i sprawdź, za co odpowiada każda kontrolka.</p>' +
           '<p class="small-note">Możesz też ustawiać wartości ręcznie — po zmianie dowolnego parametru dolna rolka natychmiast pokaże nowy przebieg.</p>',
         focus: r.focus || 'voiceA', apply: 'params', applyLabel: 'Ustaw parametry', params: r.params
       },
@@ -646,8 +648,12 @@
       text: 'Po puszczeniu wszystkich nut urządzenie czeka 220 ms. Jeśli w tym czasie wróci akord, proces trwa dalej. Po dłuższej przerwie wszystkie aktywne nuty są zwalniane, a stan czyszczony.'
     },
     {
+      id: 'hold', title: 'Hold — podtrzymanie akordu',
+      text: 'Z włączonym Hold akord zostaje zapamiętany po puszczeniu klawiszy i arpeggio gra dalej. Gdy żaden klawisz nie jest trzymany, następny klawisz zastępuje akord nowym. Dopóki jakiś klawisz jest fizycznie trzymany, nowe nuty dodają się do akordu, a powtórzone nuty są z niego usuwane. Wyłączenie Hold zwalnia nuty, które nie są trzymane, i zatrzymuje proces, gdy nie ma trzymanych klawiszy.'
+    },
+    {
       id: 'panic', title: 'Panic — CC 120 / CC 123',
-      text: 'CC 120 (All Sound Off) i CC 123 (All Notes Off) natychmiast zwalniają wszystkie nuty, czyszczą akord i zatrzymują proces. W studiu robi to przycisk CC123 · Panic.'
+      text: 'CC 120 (All Sound Off) i CC 123 (All Notes Off) natychmiast zwalniają wszystkie nuty, czyszczą akord i zatrzymują proces, nie zmieniając ustawienia Hold. W studiu robi to przycisk CC123 · Panic.'
     },
     {
       id: 'timing', title: 'Czas, tempo i metrum',

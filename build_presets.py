@@ -9,7 +9,7 @@ Usage (from this repository root):
 
 The .adv files are native Live 12 MxDeviceMidiEffect presets (gzip-compressed XML).
 They are built from presets/_template.adv.tmpl (a preset saved by Live 12.4.17 for this
-device) so the Live schema and the 22-parameter M4L wrapper stay authentic.
+device) so the Live schema and the 23-parameter M4L wrapper stay authentic.
 """
 from __future__ import annotations
 
@@ -62,6 +62,7 @@ PARAM_SCHEMA = [
     ("boct", "B Octave", -2, 2, 0, None),
     ("velocity", "Velocity", 1, 127, 96, None),
     ("accent", "Accent", 0, 40, 12, None),
+    ("hold", "Hold", 0, 1, 0, ["Off", "On"]),
 ]
 PARAM_KEYS = [row[0] for row in PARAM_SCHEMA]
 PARAM_COUNT = len(PARAM_SCHEMA)
@@ -108,7 +109,7 @@ def load_defs() -> list[dict]:
         seen_names.add(name.lower())
         params = preset.get("params")
         if not isinstance(params, dict) or set(params) != set(PARAM_KEYS):
-            fail(f"preset #{pid}: params must contain exactly the 22 parameter keys")
+            fail(f"preset #{pid}: params must contain exactly the 23 parameter keys")
         for key, _xml_name, lo, hi, _default, options in PARAM_SCHEMA:
             value = params[key]
             if isinstance(value, bool) or not isinstance(value, int):

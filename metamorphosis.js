@@ -22,7 +22,7 @@ var P = {
   driftbars: 4, driftsteps: 1,
   aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 70, aoct: 0,
   bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 55, boct: 0,
-  velocity: 96, accent: 12
+  velocity: 96, accent: 12, hold: 0
 };
 
 var TICK_MS = 4;
@@ -31,7 +31,10 @@ var START_DELAY_MS = 25;   // czas na zlozenie akordu (wszystkie note-on z jedne
 var GRACE_MS = 220;        // tolerancja na krotka przerwe miedzy akordami
 var LATE_SKIP_MS = 20;     // pomijanie zaleglych krokow (bez bursts)
 
+// held = aktywny akord wejściowy arpeggio (przy Hold On może być zapamiętany po puszczeniu klawiszy).
+// down = fizycznie wciśnięte klawisze (Hold: zastępowanie / dodawanie / usuwanie nut; MPE: źródło ekspresji).
 var held = {};
+var down = {};
 var running = false;
 // Zegar muzyczny: beat(now) = clockBeat + (now - clockMs) * bpm / 60000.
 // Zmiana tempa tylko przesuwa punkty zaczepienia (clockMs, clockBeat), wiec beat jest ciagly.
@@ -175,6 +178,33 @@ function bgate(v) { P.bgate = clamp(Number(v), 5, 200); changed(); }
 function boct(v) { P.boct = clampInt(v, -2, 2); changed(); }
 function velocity(v) { P.velocity = clampInt(v, 1, 127); changed(); }
 function accent(v) { P.accent = clampInt(v, 0, 40); changed(); }
+function hold(v) {
+  var n = v ? 1 : 0;
+  if (n === P.hold) return;
+  P.hold = n;
+  if (!n) {
+    // Hold Off: akord = tylko fizycznie trzymane klawisze.
+    var next = {};
+    var entries = downEntries();
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e.ch >= 0) next[e.key] = { pitch: e.pitch, ch: e.ch };
+    }
+    held = next;
+    if (heldCount() === 0) {
+      if (running) { stopFromIdle(); return; }
+      emptySince = -1;
+    } else if (!running) {
+      startProcess(nowMs());
+      return;
+    } else {
+      emptySince = -1;
+    }
+  } else if (heldCount() > 0) {
+    emptySince = -1;
+  }
+  changed();
+}
 
 function changed() {
   previewDirty = true;
@@ -257,7 +287,7 @@ function processByte(v) {
   } else if (type === 0x80) {
     noteOff(d0, ch);
   } else if (type === 0xA0) {                    // Poly Aftertouch -> pressure klawisza
-    if (held[makeHeldKey(d0, ch)] !== undefined) setChannelExpr(ch, "pressure", d1);
+    if (down[makeHeldKey(d0, ch)] !== undefined) setChannelExpr(ch, "pressure", d1);
   } else if (type === 0xB0) {
     if (d0 === 120 || d0 === 123) panic();      // All Sound Off / All Notes Off
     else if (d0 === 74) setChannelExpr(ch, "slide", d1); // MPE Slide / Timbre
@@ -309,11 +339,11 @@ function heldCount() {
   return n;
 }
 
-function heldEntries() {
+function entriesOf(map) {
   var out = [];
-  for (var k in held) {
-    if (!held.hasOwnProperty(k)) continue;
-    var v = held[k];
+  for (var k in map) {
+    if (!map.hasOwnProperty(k)) continue;
+    var v = map[k];
     var p = parseInt(k, 10);
     if (isNaN(p)) continue;
     if (v && typeof v === "object") {
@@ -335,6 +365,30 @@ function heldEntries() {
   return out;
 }
 
+function heldEntries() { return entriesOf(held); }
+function downEntries() { return entriesOf(down); }
+
+function downCount() {
+  var n = 0;
+  for (var k in down) { if (down.hasOwnProperty(k)) n++; }
+  return n;
+}
+
+function heldHasPitch(pitch) {
+  for (var k in held) {
+    if (held.hasOwnProperty(k) && parseInt(k, 10) === pitch) return true;
+  }
+  return false;
+}
+
+function removeHeldPitch(pitch) {
+  var removed = false;
+  for (var k in held) {
+    if (held.hasOwnProperty(k) && parseInt(k, 10) === pitch) { delete held[k]; removed = true; }
+  }
+  return removed;
+}
+
 function chordPitches() {
   var entries = heldEntries();
   var a = [];
@@ -347,21 +401,44 @@ function chordPitches() {
 function noteOn(pitch, vel, ch) {
   ch = ch & 0x0F;
   recordNoteChannel(ch);
-  held[makeHeldKey(pitch, ch)] = { pitch: pitch, ch: ch };
+  var key = makeHeldKey(pitch, ch);
+  var hadDown = downCount() > 0;
+  var now = nowMs();
+  down[key] = { pitch: pitch, ch: ch };
+  if (P.hold) {
+    // Stock Arpeggiator Hold:
+    // - brak fizycznie trzymanych klawiszy -> nowy klawisz zastępuje zapamiętany akord,
+    // - jakiś klawisz jest trzymany -> nowa nuta dodaje się, a powtórzona usuwa.
+    if (!hadDown) {
+      held = {};
+      held[key] = { pitch: pitch, ch: ch };
+    } else if (heldHasPitch(pitch)) {
+      removeHeldPitch(pitch);
+    } else {
+      held[key] = { pitch: pitch, ch: ch };
+    }
+  } else {
+    held[key] = { pitch: pitch, ch: ch };
+  }
   if (!running) {
+    if (heldCount() === 0) return;
     outCh = ch;
-    startProcess(nowMs());
+    startProcess(now);
     sendDisplay(true);
     return;
   }
-  emptySince = -1;
+  if (heldCount() > 0) emptySince = -1;
+  else if (emptySince < 0) emptySince = now;
   previewDirty = true;
   sendDisplay(true);
 }
 
 function noteOff(pitch, ch) {
-  var removed = false;
+  ch = ch & 0x0F;
   var key = makeHeldKey(pitch, ch);
+  if (down[key] !== undefined) delete down[key];
+  if (P.hold) return; // zapamiętany akord zostaje po puszczeniu klawiszy
+  var removed = false;
   if (held[key] !== undefined) { delete held[key]; removed = true; }
   // wpisy legacy bez kanalu (held[pitch] = true)
   if (held[pitch] !== undefined) { delete held[pitch]; removed = true; }
@@ -404,6 +481,7 @@ function panic() {
   running = false;
   lastBeatSent = 0;
   held = {};
+  down = {};
   inExpr = {};
   outExpr = {};
   emptySince = -1;
@@ -979,7 +1057,7 @@ function forwardChannelExpr(ch, kind) {
   for (var i = 0; i < active.length; i++) {
     var a = active[i];
     if (a.srcCh !== ch) continue;
-    var h = held[a.srcKey];
+    var h = down[a.srcKey];
     if (h === undefined || h === null) continue;
     if (h !== true && typeof h === "object" && h.ch !== undefined && h.ch !== ch) continue;
     sendExprValue(a.ch, kind, val);
@@ -989,7 +1067,7 @@ function forwardChannelExpr(ch, kind) {
 // Biezaca ekspresja klawisza zrodlowego (null gdy zrodlo bez kanalu / juz nie trzymane).
 function sourceExpr(srcKey, srcCh) {
   if (srcCh === undefined || srcCh === null || srcCh < 0) return null;
-  var h = held[srcKey];
+  var h = down[srcKey];
   if (h === undefined || h === null) return null;
   if (h !== true && typeof h === "object" && h.ch !== undefined && h.ch !== srcCh) return null;
   return inExpr[srcCh] || null;

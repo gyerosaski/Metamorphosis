@@ -3,7 +3,7 @@
  * Test natywnych presetow Ableton .adv dla Metamorphosis.
  *
  * Sprawdza presets.json, pliki presets/*.adv (gzip + XML MxDeviceMidiEffect),
- * pelny schemat 22 parametrow, wartości Manual, referencje PatchSlot/LastPresetRef
+ * pelny schemat 23 parametrow, wartości Manual, referencje PatchSlot/LastPresetRef
  * oraz podstawowe wlasnosci muzyczne przez docs/model.js (w tym Block i akcent).
  *
  * Usage: node test_metamorphosis_presets.js
@@ -87,7 +87,7 @@ function withParams(preset) {
 }
 
 // ---------------------------------------------------------------- definitions / files
-test('presets.json: 12 presets, ids 01..12, unique ASCII names, 22 params', () => {
+test('presets.json: 12 presets, ids 01..12, unique ASCII names, 23 params', () => {
   assert.strictEqual(defs.device, 'Metamorphosis');
   assert.strictEqual(presets.length, 12);
   const ids = new Set(), names = new Set();
@@ -113,7 +113,7 @@ test('presets/: template + exactly 12 generated .adv files', () => {
   assert.deepStrictEqual(actual, expected);
   const template = readAdv(TEMPLATE);
   assert.ok(template.isMxDevice);
-  assert.strictEqual(template.params.length, 22);
+  assert.strictEqual(template.params.length, 23);
 });
 
 // ---------------------------------------------------------------- each preset
@@ -121,7 +121,7 @@ for (const preset of presets) {
   test('adv ' + preset.id + ' ' + preset.name + ': XML, schema and values', () => {
     const file = path.join(PRESETS_DIR, filenameOf(preset));
     const adv = readAdv(file);
-    assert.strictEqual(adv.params.length, 22, '22 parameters');
+    assert.strictEqual(adv.params.length, 23, '23 parameters');
     assert.ok(adv.isMxDevice, 'MxDeviceMidiEffect');
     assert.ok(/^<\?xml/.test(adv.xml));
     assert.strictEqual(adv.patchRel, REL_PATCH, 'PatchSlot relative path');

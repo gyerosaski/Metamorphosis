@@ -33,7 +33,7 @@
     driftbars: 4, driftsteps: 1,
     aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 70, aoct: 0,
     bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 55, boct: 0,
-    velocity: 96, accent: 12
+    velocity: 96, accent: 12, hold: 0
   };
 
   // Kolejność = kolejność parametrów Live w build_device.py.
@@ -153,10 +153,15 @@
       key: 'accent', label: 'Accent', title: 'Akcent pierwszego stopnia', group: 'output',
       shortname: 'Accent', longname: 'Accent', kind: 'range', min: 0, max: 40, def: 12,
       annotation: 'Ustawia wartość dodawaną do velocity, gdy grany jest pierwszy stopień drabiny: od 0 do 40. Wartość 0 wyłącza akcentowanie.'
+    },
+    {
+      key: 'hold', label: 'Hold', title: 'Podtrzymanie akordu', group: 'performance',
+      shortname: 'Hold', longname: 'Hold', kind: 'toggle', min: 0, max: 1, def: 0,
+      annotation: 'Włącza podtrzymanie: po puszczeniu klawiszy arpeggio gra dalej zapamiętany akord. Kolejny klawisz po puszczeniu wszystkich zastępuje akord, a gdy trzymasz jakiś klawisz, nowe nuty dodają się, a powtórzone usuwają.'
     }
   ];
 
-  var GROUP_LABELS = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output' };
+  var GROUP_LABELS = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', performance: 'Performance' };
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function clampInt(v, lo, hi) {
@@ -181,7 +186,7 @@
     return (v > 0 ? '+' : '') + v;
   }
   function formatParam(key, value) {
-    if (key === 'aon' || key === 'bon') return value ? 'On' : 'Off';
+    if (key === 'aon' || key === 'bon' || key === 'hold') return value ? 'On' : 'Off';
     if (key === 'driftbars') return Number(value) > 0 ? String(value) : 'Off';
     if (key === 'arate' || key === 'brate') return BASE_RATE_LABELS[clampInt(value, 0, BASE_RATE_MAX)];
     if (key === 'aratemode' || key === 'bratemode') return RATE_MODE_LABELS[clampInt(value, 0, RATE_MODE_MAX)];
@@ -495,7 +500,8 @@
     this.LATE_SKIP_MS = LATE_SKIP_MS;
     this.onMidi = options.onMidi || function () {};
 
-    this.held = {};
+    this.held = {};   // aktywny akord arpeggio (przy Hold On może być zapamiętany)
+    this.down = {};   // fizycznie wciśnięte klawisze
     this.running = false;
     this.startMs = 0;
     this.nextA = 0;
@@ -526,9 +532,20 @@
     return n;
   };
 
+  Sim.prototype.downCount = function () {
+    var n = 0;
+    for (var k in this.down) if (Object.prototype.hasOwnProperty.call(this.down, k)) n++;
+    return n;
+  };
+
   Sim.prototype.chordPitches = function () {
     var a = [];
-    for (var k in this.held) if (Object.prototype.hasOwnProperty.call(this.held, k)) a.push(parseInt(k, 10));
+    var seen = {};
+    for (var k in this.held) {
+      if (!Object.prototype.hasOwnProperty.call(this.held, k)) continue;
+      var p = parseInt(k, 10);
+      if (!seen[p]) { seen[p] = true; a.push(p); }
+    }
     a.sort(function (x, y) { return x - y; });
     return a;
   };
@@ -568,6 +585,27 @@
       case 'boct': P.boct = clampInt(v, -2, 2); break;
       case 'velocity': P.velocity = clampInt(v, 1, 127); break;
       case 'accent': P.accent = clampInt(v, 0, 40); break;
+      case 'hold':
+        n = v ? 1 : 0;
+        if (n !== P.hold) {
+          P.hold = n;
+          if (!n) {
+            var next = {};
+            for (var dk in this.down) if (Object.prototype.hasOwnProperty.call(this.down, dk)) next[dk] = true;
+            this.held = next;
+            if (this.heldCount() === 0) {
+              if (this.running) { this.stopFromIdle(now); break; }
+              this.emptySince = -1;
+            } else if (!this.running) {
+              this.startProcess(now);
+            } else {
+              this.emptySince = -1;
+            }
+          } else if (this.heldCount() > 0) {
+            this.emptySince = -1;
+          }
+        }
+        break;
       default: break;
     }
   };
@@ -580,18 +618,34 @@
 
   Sim.prototype.noteOn = function (pitch, vel, ch, now) {
     now = (now === undefined) ? 0 : now;
-    if (!this.running) {
+    var hadDown = this.downCount() > 0;
+    this.down[pitch] = true;
+    if (this.P.hold) {
+      if (!hadDown) {
+        this.held = {};
+        this.held[pitch] = true;
+      } else if (this.held[pitch]) {
+        delete this.held[pitch];
+      } else {
+        this.held[pitch] = true;
+      }
+    } else {
       this.held[pitch] = true;
+    }
+    if (!this.running) {
+      if (this.heldCount() === 0) return;
       this.outCh = ch & 0x0F;
       this.startProcess(now);
       return;
     }
-    this.held[pitch] = true;
-    this.emptySince = -1;
+    if (this.heldCount() > 0) this.emptySince = -1;
+    else if (this.emptySince < 0) this.emptySince = now;
   };
 
   Sim.prototype.noteOff = function (pitch, now) {
     now = (now === undefined) ? 0 : now;
+    if (this.down[pitch]) delete this.down[pitch];
+    if (this.P.hold) return;
     if (this.held[pitch]) {
       delete this.held[pitch];
       if (this.heldCount() === 0) this.emptySince = now;
@@ -625,6 +679,7 @@
     this.releaseAll(now, 'panic');
     this.running = false;
     this.held = {};
+    this.down = {};
     this.emptySince = -1;
     this.nextA = 0;
     this.nextB = 0;

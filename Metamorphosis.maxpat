@@ -2125,6 +2125,170 @@
 			},
 			{
 				"box": {
+					"annotation": "Włącza podtrzymanie: po puszczeniu klawiszy arpeggio gra dalej zapamiętany akord. Kolejny klawisz po puszczeniu wszystkich nut zastępuje akord, a gdy trzymasz jakiś klawisz, nowe nuty dodają się, a powtórzone usuwają.",
+					"annotation_name": "Podtrzymanie akordu",
+					"appearance": 0,
+					"fontname": "Ableton Sans Small",
+					"fontsize": 9.0,
+					"id": "param_hold",
+					"maxclass": "live.text",
+					"mode": 1,
+					"numinlets": 1,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						""
+					],
+					"parameter_enable": 1,
+					"patching_rect": [
+						182.0,
+						488.0,
+						64.0,
+						18.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						164.0,
+						14.0,
+						64.0,
+						18.0
+					],
+					"rounded": 2.0,
+					"saved_attribute_attributes": {
+						"valueof": {
+							"parameter_initial": [
+								0
+							],
+							"parameter_initial_enable": 1,
+							"parameter_longname": "Hold",
+							"parameter_modmode": 0,
+							"parameter_mmin": 0.0,
+							"parameter_mmax": 1.0,
+							"parameter_order": 22,
+							"parameter_shortname": "Hold",
+							"parameter_type": 2,
+							"parameter_unitstyle": 0.0,
+							"parameter_enum": [
+								"Off",
+								"On"
+							]
+						},
+						"bgcolor": {
+							"expression": "themecolor.live_lcd_bg"
+						},
+						"activebgcolor": {
+							"expression": "themecolor.live_lcd_bg"
+						},
+						"bgoncolor": {
+							"expression": "themecolor.live_lcd_title"
+						},
+						"activebgoncolor": {
+							"expression": "themecolor.live_lcd_title"
+						},
+						"bordercolor": {
+							"expression": "themecolor.live_lcd_control_fg_zombie"
+						},
+						"focusbordercolor": {
+							"expression": "themecolor.live_lcd_title"
+						},
+						"textcolor": {
+							"expression": "themecolor.live_lcd_title"
+						},
+						"activetextcolor": {
+							"expression": "themecolor.live_lcd_title"
+						},
+						"textoffcolor": {
+							"expression": "themecolor.live_lcd_title"
+						},
+						"activetextoncolor": {
+							"expression": "themecolor.live_lcd_bg"
+						}
+					},
+					"text": "Hold",
+					"texton": "Hold",
+					"varname": "param_hold",
+					"bgcolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					],
+					"activebgcolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					],
+					"bgoncolor": [
+						0.71,
+						0.71,
+						0.71,
+						1.0
+					],
+					"activebgoncolor": [
+						0.71,
+						0.71,
+						0.71,
+						1.0
+					],
+					"bordercolor": [
+						0.549,
+						0.549,
+						0.549,
+						1.0
+					],
+					"focusbordercolor": [
+						0.71,
+						0.71,
+						0.71,
+						1.0
+					],
+					"textcolor": [
+						0.71,
+						0.71,
+						0.71,
+						1.0
+					],
+					"activetextcolor": [
+						0.71,
+						0.71,
+						0.71,
+						1.0
+					],
+					"textoffcolor": [
+						0.71,
+						0.71,
+						0.71,
+						1.0
+					],
+					"activetextoncolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-45",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						580.0,
+						526.0,
+						110.0,
+						20.0
+					],
+					"text": "prepend hold"
+				}
+			},
+			{
+				"box": {
 					"fontname": "Ableton Sans Small Bold",
 					"fontsize": 11.0,
 					"id": "cap_a_on",
@@ -2133,7 +2297,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						248.0,
-						520.0,
+						560.0,
 						10.0,
 						16.0
 					],
@@ -2171,7 +2335,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						310.0,
-						540.0,
+						580.0,
 						52.0,
 						14.0
 					],
@@ -2209,7 +2373,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						377.0,
-						560.0,
+						600.0,
 						108.0,
 						14.0
 					],
@@ -2247,7 +2411,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						500.0,
-						580.0,
+						620.0,
 						64.0,
 						14.0
 					],
@@ -2285,7 +2449,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						248.0,
-						600.0,
+						640.0,
 						10.0,
 						16.0
 					],
@@ -2323,7 +2487,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						310.0,
-						620.0,
+						660.0,
 						52.0,
 						14.0
 					],
@@ -2361,7 +2525,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						377.0,
-						640.0,
+						680.0,
 						108.0,
 						14.0
 					],
@@ -2399,7 +2563,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						500.0,
-						660.0,
+						700.0,
 						64.0,
 						14.0
 					],
@@ -2445,7 +2609,7 @@
 					"orientation": 1,
 					"patching_rect": [
 						248.0,
-						608.0,
+						620.0,
 						505.0,
 						1.0
 					],
@@ -2482,7 +2646,7 @@
 					"orientation": 1,
 					"patching_rect": [
 						248.0,
-						608.0,
+						620.0,
 						505.0,
 						1.0
 					],
@@ -2519,7 +2683,7 @@
 					"orientation": 1,
 					"patching_rect": [
 						248.0,
-						608.0,
+						620.0,
 						505.0,
 						1.0
 					],
@@ -2556,7 +2720,7 @@
 					"orientation": 0,
 					"patching_rect": [
 						627.0,
-						608.0,
+						620.0,
 						16.0,
 						47.0
 					],
@@ -2593,7 +2757,7 @@
 					"orientation": 0,
 					"patching_rect": [
 						241.0,
-						608.0,
+						620.0,
 						2.0,
 						45.0
 					],
@@ -2630,7 +2794,7 @@
 					"orientation": 0,
 					"patching_rect": [
 						241.0,
-						608.0,
+						620.0,
 						2.0,
 						45.0
 					],
@@ -2667,7 +2831,7 @@
 					],
 					"parameter_enable": 1,
 					"patching_rect": [
-						440.0,
+						510.0,
 						500.0,
 						56.0,
 						18.0
@@ -2691,7 +2855,7 @@
 							"parameter_initial": [
 								1
 							],
-							"parameter_order": 22,
+							"parameter_order": 23,
 							"parameter_modmode": 0,
 							"parameter_unitstyle": 0.0,
 							"parameter_enum": [
@@ -2814,7 +2978,7 @@
 					],
 					"parameter_enable": 1,
 					"patching_rect": [
-						440.0,
+						510.0,
 						500.0,
 						56.0,
 						18.0
@@ -2838,7 +3002,7 @@
 							"parameter_initial": [
 								0
 							],
-							"parameter_order": 23,
+							"parameter_order": 24,
 							"parameter_modmode": 0,
 							"parameter_unitstyle": 0.0,
 							"parameter_enum": [
@@ -2945,24 +3109,6 @@
 			},
 			{
 				"box": {
-					"id": "obj-45",
-					"maxclass": "newobj",
-					"numinlets": 1,
-					"numoutlets": 1,
-					"outlettype": [
-						""
-					],
-					"patching_rect": [
-						580.0,
-						526.0,
-						110.0,
-						20.0
-					],
-					"text": "prepend viewladder"
-				}
-			},
-			{
-				"box": {
 					"id": "obj-46",
 					"maxclass": "newobj",
 					"numinlets": 1,
@@ -2973,6 +3119,24 @@
 					"patching_rect": [
 						720.0,
 						550.0,
+						110.0,
+						20.0
+					],
+					"text": "prepend viewladder"
+				}
+			},
+			{
+				"box": {
+					"id": "obj-47",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						860.0,
+						574.0,
 						110.0,
 						20.0
 					],
@@ -3027,8 +3191,8 @@
 						""
 					],
 					"patching_rect": [
-						730.0,
-						840.0,
+						820.0,
+						864.0,
 						80.0,
 						20.0
 					],
@@ -3045,8 +3209,8 @@
 						""
 					],
 					"patching_rect": [
-						730.0,
-						840.0,
+						820.0,
+						864.0,
 						80.0,
 						20.0
 					],
@@ -3063,8 +3227,8 @@
 						""
 					],
 					"patching_rect": [
-						730.0,
-						840.0,
+						820.0,
+						864.0,
 						80.0,
 						20.0
 					],
@@ -3081,8 +3245,8 @@
 						""
 					],
 					"patching_rect": [
-						730.0,
-						840.0,
+						820.0,
+						864.0,
 						80.0,
 						20.0
 					],
@@ -3099,8 +3263,8 @@
 						""
 					],
 					"patching_rect": [
-						730.0,
-						840.0,
+						820.0,
+						864.0,
 						80.0,
 						20.0
 					],
@@ -3117,8 +3281,8 @@
 						""
 					],
 					"patching_rect": [
-						730.0,
-						840.0,
+						820.0,
+						864.0,
 						80.0,
 						20.0
 					],
@@ -3736,6 +3900,30 @@
 			{
 				"patchline": {
 					"destination": [
+						"obj-45",
+						0
+					],
+					"source": [
+						"param_hold",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"engine_js",
+						0
+					],
+					"source": [
+						"obj-45",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
 						"sel_view_ladder",
 						0
 					],
@@ -3796,7 +3984,7 @@
 			{
 				"patchline": {
 					"destination": [
-						"obj-45",
+						"obj-46",
 						0
 					],
 					"source": [
@@ -3868,7 +4056,7 @@
 			{
 				"patchline": {
 					"destination": [
-						"obj-46",
+						"obj-47",
 						0
 					],
 					"source": [
@@ -3884,7 +4072,7 @@
 						0
 					],
 					"source": [
-						"obj-45",
+						"obj-46",
 						0
 					]
 				}
@@ -3896,7 +4084,7 @@
 						0
 					],
 					"source": [
-						"obj-46",
+						"obj-47",
 						0
 					]
 				}

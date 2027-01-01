@@ -10,7 +10,7 @@
   var C = root.MetamorphosisContent;
   var P = root.MetamorphosisPanel;
   var UI = root.LiveUI;
-  var GROUP_LABEL = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output' };
+  var GROUP_LABEL = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', performance: 'Performance' };
   var META = {};
   M.PARAMS.forEach(function (p) { META[p.key] = p; });
 
@@ -44,9 +44,10 @@
     });
     Object.keys(P.TOGGLE_DEFS).forEach(function (key) {
       var d = P.TOGGLE_DEFS[key];
+      var label = d.label || (key === 'aon' ? 'A On' : 'B On');
       controls.toggles.push({
-        key: key, rect: d.rect, accent: d.accent, label: key === 'aon' ? 'A On' : 'B On',
-        ariaLabel: (key === 'aon' ? 'A On — ' : 'B On — ') + infoTitle(key)
+        key: key, rect: d.rect, accent: d.accent, label: label, def: META[key] ? META[key].def : 0,
+        ariaLabel: label + ' — ' + infoTitle(key)
       });
     });
     return controls;
@@ -57,7 +58,9 @@
     var vis = P.formatLiveValue(key, params[key]);
     var hint = p.kind === 'select' ? 'Kliknij, aby wybrać wartość z listy.'
       : (p.kind === 'segmented' ? 'Kliknij segment Straight, Triplet lub Dotted.'
-        : (p.kind === 'toggle' ? 'Kliknij, aby włączyć lub wyłączyć głos.'
+        : (p.kind === 'toggle' ? (key === 'hold'
+          ? 'Kliknij, aby włączyć lub wyłączyć podtrzymanie akordu.'
+          : 'Kliknij, aby włączyć lub wyłączyć głos.')
           : 'Przeciągnij w górę/dół, aby zmienić — dwuklik przywraca wartość domyślną.'));
     return {
       kicker: 'Info View · ' + GROUP_LABEL[p.group],
@@ -105,7 +108,7 @@
       controls: controls,
       zones: zones,
       captions: P.CAPTION_DEFS.map(function (c) {
-        return { rect: c.rect, zoom: c.rect[1] < 100 ? 'voiceA' : 'voiceB' };
+        return { rect: c.rect, zoom: c.rect[1] < 40 ? 'lcd' : (c.rect[1] < 100 ? 'voiceA' : 'voiceB') };
       }),
       fitTo: opts.fitTo || '#studio .roll-panel',
       fonts: ['400 10px "Roboto"', '600 10px "Roboto"', '700 10px "Roboto"'],

@@ -66,15 +66,15 @@ function modelParams(extra) {
 }
 
 // ---------------------------------------------------------------- metadata
-test('metadata: 22 params in Live order + defaults match device', () => {
+test('metadata: 23 params in Live order + defaults match device', () => {
   const shorts = M.PARAMS.map(p => p.shortname);
   assert.deepStrictEqual(shorts, [
     'Octaves', 'Start', 'Target', 'Evolve', 'Drift Bars', 'Drift Steps',
     'A On', 'A Rate', 'A Rate Mode', 'A Shape', 'A Phase', 'A Gate', 'A Octave',
     'B On', 'B Rate', 'B Rate Mode', 'B Shape', 'B Phase', 'B Gate', 'B Octave',
-    'Velocity', 'Accent'
+    'Velocity', 'Accent', 'Hold'
   ]);
-  assert.strictEqual(M.PARAMS.length, 22);
+  assert.strictEqual(M.PARAMS.length, 23);
   for (const p of M.PARAMS) {
     assert.strictEqual(M.DEFAULTS[p.key], p.def, 'default mismatch for ' + p.key);
     assert.ok(p.annotation && p.annotation.length >= 40, 'annotation for ' + p.key);
@@ -376,6 +376,44 @@ test('scheduler: default params — chord change, grace, idle stop, restart', ()
   ];
   const count = runScenario({}, chord, actions, 15000);
   assert.ok(count > 40, 'expected a long MIDI stream, got ' + count);
+});
+
+test('Hold: engine and documentation model agree on latch, replace, add/remove and Hold-off stop', () => {
+  const base = { octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, driftbars: 0, driftsteps: 1,
+    aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 60, aoct: 0,
+    bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 0 };
+  // Latch → nowy klawisz zastępuje akord → dodawanie przy trzymanym klawiszu →
+  // powtórzona nuta usuwa → ponowne dodanie → Hold Off zatrzymuje zapamiętany proces.
+  const a = runScenario(base, [60, 64], [
+    { t: 100, type: 'param', key: 'hold', value: 1 },
+    { t: 600, type: 'off', pitch: 60 }, { t: 620, type: 'off', pitch: 64 },
+    { t: 1400, type: 'on', pitch: 72 }, { t: 1420, type: 'on', pitch: 76 },
+    { t: 1600, type: 'off', pitch: 76 }, { t: 1601, type: 'off', pitch: 72 },
+    { t: 1700, type: 'on', pitch: 67 },     // brak trzymanych klawiszy -> zastępuje [72,76]
+    { t: 1720, type: 'on', pitch: 70 },     // 67 trzymane -> dodaje
+    { t: 1900, type: 'off', pitch: 67 }, { t: 1920, type: 'off', pitch: 70 },
+    { t: 2300, type: 'on', pitch: 74 },     // zastępuje zapamiętany [67,70]
+    { t: 2320, type: 'on', pitch: 77 },     // dodaje
+    { t: 2600, type: 'off', pitch: 74 }, { t: 2620, type: 'off', pitch: 77 },
+    { t: 3000, type: 'param', key: 'hold', value: 0 }, // stop od razu
+    { t: 3500, type: 'on', pitch: 60 }, { t: 3520, type: 'on', pitch: 64 },
+    { t: 3900, type: 'off', pitch: 60 }, { t: 3920, type: 'off', pitch: 64 }
+  ], 4600);
+  assert.ok(a > 20, 'expected a long Hold MIDI stream, got ' + a);
+
+  // Trzymany klawisz pozwala dodawać i usuwać nuty; Hold Off zostawia tylko trzymane.
+  const b = runScenario(base, [60], [
+    { t: 0, type: 'param', key: 'hold', value: 1 },
+    { t: 500, type: 'on', pitch: 64 }, { t: 520, type: 'on', pitch: 67 },
+    { t: 800, type: 'off', pitch: 67 },
+    { t: 1000, type: 'on', pitch: 67 },     // 67 nadal w akordzie, 60 trzymane -> usuwa 67
+    { t: 1010, type: 'off', pitch: 67 },
+    { t: 1400, type: 'on', pitch: 67 },     // ponownie dodaje 67
+    { t: 1500, type: 'off', pitch: 67 },    // 67 zostaje zapamiętane, ale nie jest już trzymane
+    { t: 2000, type: 'param', key: 'hold', value: 0 }, // zostają tylko fizycznie trzymane 60 i 64
+    { t: 2100, type: 'off', pitch: 60 }, { t: 2120, type: 'off', pitch: 64 }
+  ], 3000);
+  assert.ok(b > 10, 'expected a Hold edit MIDI stream, got ' + b);
 });
 
 test('scheduler: 3/4 at 93 BPM, voice toggles, rate/shape/gate/octave changes', () => {

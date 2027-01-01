@@ -94,7 +94,10 @@
       var off = wrap ? [] : prev.filter(function (p) { return !curSet[p]; });
       var loopOn = wrap ? cur.filter(function (p) { return !prevSet[p]; }) : on;
       var loopOff = prev.filter(function (p) { return !curSet[p]; });
-      out.push({ beat: beats[j], onPitches: on, offPitches: off, loopOnPitches: loopOn, loopOffPitches: loopOff });
+      out.push({
+        beat: beats[j], onPitches: on, offPitches: off,
+        loopOnPitches: loopOn, loopOffPitches: loopOff, allPitches: cur.slice()
+      });
       prev = cur;
     }
     return { notes: notes, changes: out, chordAt: function (b) { return chordAt(notes, clipBeats, b); } };
@@ -105,6 +108,27 @@
     for (var k in held) if (Object.prototype.hasOwnProperty.call(held, k)) out.push(Number(k));
     out.sort(function (a, b) { return a - b; });
     return out;
+  }
+
+  // Zmiana akordu klipu. Z włączonym Hold klip wysyła pełny zestaw Note Off/On,
+  // więc nowy akord zastępuje zapamiętany zamiast tylko różnicy wysokości.
+  function applyCurrentChord(sim, cur, atMs) {
+    var wasRunning = sim.running;
+    var curSet = {};
+    for (var c = 0; c < cur.length; c++) curSet[cur[c]] = true;
+    if (sim.P.hold) {
+      // Note Off tylko dla fizycznie trzymanych nut (czyszczą down; held zostaje),
+      // potem pełny nowy akord: pierwszy Note On zastępuje zapamiętany akord.
+      var physical = pitchesOfHeld(sim.down);
+      for (var oi = 0; oi < physical.length; oi++) sim.noteOff(physical[oi], atMs);
+      for (var ni = 0; ni < cur.length; ni++) sim.noteOn(cur[ni], 100, 0, atMs);
+      return !wasRunning && cur.length > 0;
+    }
+    var old = pitchesOfHeld(sim.held);
+    for (var i = 0; i < old.length; i++) if (!curSet[old[i]]) sim.noteOff(old[i], atMs);
+    var toOn = cur.filter(function (p) { return !sim.held[p]; });
+    for (var j = 0; j < toOn.length; j++) sim.noteOn(toOn[j], 100, 0, atMs);
+    return !wasRunning && toOn.length > 0;
   }
 
   function enrichOn(meta, originBeat, clipBeats) {
@@ -153,7 +177,8 @@
         schedule.push({
           absBeat: l * clipBeats + changes[c].beat,
           onPitches: l === 0 ? changes[c].onPitches : changes[c].loopOnPitches,
-          offPitches: l === 0 ? (changes[c].beat > EPS ? changes[c].offPitches : []) : changes[c].loopOffPitches
+          offPitches: l === 0 ? (changes[c].beat > EPS ? changes[c].offPitches : []) : changes[c].loopOffPitches,
+          allPitches: changes[c].allPitches
         });
       }
     }
@@ -171,11 +196,8 @@
       while (si < schedule.length && schedule[si].absBeat <= absBeat + 1e-7) {
         var ch = schedule[si++];
         var atMs = ch.absBeat * msPerBeat;
-        var wasRunning = sim.running;
-        // Note Off przed Note On, jak przy zmianie akordu w klipie Live.
-        for (var oi = 0; oi < ch.offPitches.length; oi++) sim.noteOff(ch.offPitches[oi], atMs);
-        if (!wasRunning && ch.onPitches.length) originBeat = ch.absBeat;
-        for (var ni = 0; ni < ch.onPitches.length; ni++) sim.noteOn(ch.onPitches[ni], 100, 0, atMs);
+        var started = applyCurrentChord(sim, ch.allPitches, atMs);
+        if (started) originBeat = ch.absBeat;
       }
     }
 
@@ -246,6 +268,7 @@
     for (var k in sim.P) if (Object.prototype.hasOwnProperty.call(sim.P, k)) f.P[k] = sim.P[k];
     f.running = sim.running; f.startMs = sim.startMs; f.nextA = sim.nextA; f.nextB = sim.nextB;
     f.held = {}; for (var h in sim.held) if (Object.prototype.hasOwnProperty.call(sim.held, h)) f.held[h] = true;
+    f.down = {}; for (var d in sim.down) if (Object.prototype.hasOwnProperty.call(sim.down, d)) f.down[d] = true;
     f.emptySince = sim.emptySince; f.outCh = sim.outCh;
     f.lastIdxA = sim.lastIdxA; f.lastIdxB = sim.lastIdxB;
     f.lastNoteA = sim.lastNoteA; f.lastNoteB = sim.lastNoteB;
@@ -338,17 +361,10 @@
   };
 
   Runner.prototype._applyChange = function (absBeat, atMs) {
-    var ch = this.changes[this.changeIdx % this.changes.length];
     var sim = this.sim;
-    var old = pitchesOfHeld(sim.held);
-    var newSet = {};
     var cur = chordAt(this.notes, this.clipBeats, absBeat);
-    cur.forEach(function (p) { newSet[p] = true; });
-    for (var i = 0; i < old.length; i++) if (!newSet[old[i]]) sim.noteOff(old[i], atMs);
-    var wasRunning = sim.running;
-    var toOn = cur.filter(function (p) { return !sim.held[p]; });
-    if (!wasRunning && toOn.length) this.originBeat = absBeat;
-    for (var j = 0; j < toOn.length; j++) sim.noteOn(toOn[j], 100, 0, atMs);
+    var started = applyCurrentChord(sim, cur, atMs);
+    if (started) this.originBeat = absBeat;
   };
 
   Runner.prototype._syncInput = function (absBeat, now) {
@@ -392,6 +408,8 @@
   Runner.prototype.stop = function (now) {
     if (!this.sim) { this.running = false; return; }
     if (now === undefined) now = this.nowMs();
+    this.sim.held = {};
+    this.sim.down = {};
     this.sim.stopFromIdle(now);
     this.running = false;
     this.onReset('stop');
@@ -448,13 +466,8 @@
         var cb = sched[si++].absBeat;
         var atMs = this.t0 + cb * msPerBeat;
         var cur = chordAt(this.notes, clipBeats, cb);
-        var curSet = {}; cur.forEach(function (p) { curSet[p] = true; });
-        var old = pitchesOfHeld(f.held);
-        for (var oi = 0; oi < old.length; oi++) if (!curSet[old[oi]]) f.noteOff(old[oi], atMs);
-        var wasRunning = f.running;
-        var toOn = cur.filter(function (p) { return !f.held[p]; });
-        if (!wasRunning && toOn.length) origin.beat = cb;
-        for (var ni = 0; ni < toOn.length; ni++) f.noteOn(toOn[ni], 100, 0, atMs);
+        var started = applyCurrentChord(f, cur, atMs);
+        if (started) origin.beat = cb;
       }
     }
     applyUntil.call(this, absBeat);

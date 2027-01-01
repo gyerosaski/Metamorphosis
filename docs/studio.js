@@ -1073,7 +1073,7 @@
       running: 0, bar: 0, beat: 0, effA: 1, k: 0, nomA: 1, start: p.startnotes, target: p.targetnotes,
       drift: 0, driftSteps: p.driftsteps, driftBars: p.driftbars, evolveBars: p.evolvebars, octaves: p.octaves,
       agate: p.agate, bgate: p.bgate, aoct: p.aoct, boct: p.boct, velocity: p.velocity, accent: p.accent,
-      aOn: p.aon ? 1 : 0, bOn: p.bon ? 1 : 0,
+      aOn: p.aon ? 1 : 0, bOn: p.bon ? 1 : 0, hold: p.hold ? 1 : 0,
       aRate: M.rateLabel(p.arate, p.aratemode), bRate: M.rateLabel(p.brate, p.bratemode),
       aRateMode: M.RATE_MODE_LABELS[p.aratemode], bRateMode: M.RATE_MODE_LABELS[p.bratemode],
       aShape: M.SHAPE_LABELS[p.ashape], bShape: M.SHAPE_LABELS[p.bshape],

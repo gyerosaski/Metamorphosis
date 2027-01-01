@@ -227,6 +227,145 @@ test('panic releases notes and clears state', () => {
   eq([last.running, last.k], [0, 0]);
 });
 
+// --- 2b. Hold: stock Arpeggiator latch (zapamiętanie, zastępowanie, dodawanie/usuwanie)
+const HOLD_PARAMS = {
+  octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, driftbars: 0, driftsteps: 1,
+  aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
+  bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0,
+  velocity: 96, accent: 0, hold: 0
+};
+function midiOnPitches(midi) {
+  return midi.filter(m => m.length === 3 && (m[0] & 0xF0) === 0x90 && m[2] > 0).map(m => m[1]);
+}
+test('Hold: latched chord keeps playing after release; new key replaces it when no key is held', () => {
+  const { sb, midi, display } = loadEngine();
+  setParams(sb, HOLD_PARAMS);
+  let now = 0; sb.nowMs = () => now;
+  sb.hold(1);
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  for (now = 0; now <= 300; now += 4) sb.tick(); // k0 25 ms -> 60, k1 275 ms -> 64
+  eq(midiOnPitches(midi), [60, 64]);
+  eq([sb.heldCount(), sb.downCount()], [2, 2], 'dwa klawisze fizycznie w dół i w akordzie');
+
+  sb.noteOff(60, 0); sb.noteOff(64, 0);
+  eq([sb.downCount(), sb.chordPitches(), sb.running], [0, [60, 64], true]);
+  midi.length = 0;
+  for (now = 304; now <= 1000; now += 4) sb.tick(); // po >220 ms proces nadal gra
+  eq(midiOnPitches(midi), [60, 64], 'k2 525 ms -> 60, k3 775 ms -> 64');
+  eq(sb.running, true, 'Hold On nie kończy procesu po puszczeniu klawiszy');
+
+  // Brak fizycznie trzymanych klawiszy: pierwszy nowy klawisz zastępuje akord...
+  sb.noteOn(67, 100, 0);
+  eq([sb.downCount(), sb.chordPitches()], [1, [67]], 'nowy klawisz zastępuje zapamiętany akord');
+  // ...a kolejny klawisz trzymany równocześnie dodaje nutę.
+  sb.noteOn(72, 100, 0);
+  eq([sb.downCount(), sb.chordPitches()], [2, [67, 72]]);
+  sb.noteOff(67, 0); sb.noteOff(72, 0);
+  eq([sb.downCount(), sb.chordPitches(), sb.running], [0, [67, 72], true]);
+  midi.length = 0;
+  for (now = 1004; now <= 1800; now += 4) sb.tick(); // k4 1025 -> 67, k5 1275 -> 72, k6 1525 -> 67, k7 1775 -> 72
+  eq(midiOnPitches(midi), [67, 72, 67, 72]);
+
+  // Znowu sam zapamiętany akord: pojedynczy klawisz zaczyna nowy, czysty akord.
+  sb.noteOn(69, 100, 0); sb.noteOff(69, 0);
+  eq(sb.chordPitches(), [69]);
+  midi.length = 0;
+  for (now = 1804; now <= 2400; now += 4) sb.tick(); // k8 2025, k9 2275 -> 69
+  eq(midiOnPitches(midi), [69, 69]);
+  eq(lastState(display).running, 1);
+});
+test('Hold: while a key stays down, new notes add and a repeated note removes it from the chord', () => {
+  const { sb } = loadEngine();
+  setParams(sb, HOLD_PARAMS);
+  let now = 0; sb.nowMs = () => now;
+  sb.hold(1);
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  for (now = 0; now <= 100; now += 4) sb.tick();
+  sb.noteOff(64, 0); // klawisz 60 nadal fizycznie trzymany; 64 zostaje w akordzie
+  eq([sb.downCount(), sb.chordPitches()], [1, [60, 64]]);
+  sb.noteOn(67, 100, 0); sb.noteOff(67, 0); // 67 dodane i zapamiętane
+  eq([sb.downCount(), sb.chordPitches()], [1, [60, 64, 67]]);
+
+  sb.noteOn(64, 100, 0); // powtórzenie nuty obecnej w akordzie -> usunięcie
+  eq([sb.downCount(), sb.chordPitches()], [2, [60, 67]], '64 usunięte z akordu');
+  sb.noteOff(64, 0);
+  eq([sb.downCount(), sb.chordPitches()], [1, [60, 67]]);
+
+  sb.noteOn(64, 100, 0); // ponowne zagranie przy trzymanym 60 -> dodanie z powrotem
+  sb.noteOn(72, 100, 0);
+  eq([sb.downCount(), sb.chordPitches()], [3, [60, 64, 67, 72]]);
+  sb.noteOff(72, 0); sb.noteOff(64, 0); sb.noteOff(60, 0);
+  eq([sb.downCount(), sb.chordPitches()], [0, [60, 64, 67, 72]], 'po puszczeniu wszystkich akord zostaje');
+
+  sb.noteOn(50, 100, 0); // po puszczeniu wszystkich nowy klawisz zastępuje cały akord
+  eq([sb.downCount(), sb.chordPitches()], [1, [50]]);
+});
+test('Hold Off: drops latched notes, keeps physically held keys, and stops when none remain', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, HOLD_PARAMS);
+  let now = 0; sb.nowMs = () => now;
+  sb.hold(1);
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  for (now = 0; now <= 300; now += 4) sb.tick();
+  sb.noteOff(60, 0); sb.noteOff(64, 0);
+  eq([sb.heldCount(), sb.downCount(), sb.running], [2, 0, true]);
+  sb.hold(0);
+  eq([sb.heldCount(), sb.downCount(), sb.running, sb.active.length], [0, 0, false, 0]);
+  assert(midi.slice(-1)[0][0] >= 0x80 && (midi.slice(-1)[0][0] & 0xF0) === 0x80,
+    'wyłączenie Hold zwalnia brzmiące nuty');
+
+  // Klawisz nadal fizycznie trzymany: Hold Off zostawia tylko jego.
+  now = 400; sb.hold(1);
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  for (now = 400; now <= 700; now += 4) sb.tick();
+  sb.noteOff(64, 0);
+  sb.hold(0);
+  eq([sb.downCount(), sb.chordPitches(), sb.running], [1, [60], true]);
+  sb.noteOn(72, 100, 0);
+  eq(sb.chordPitches(), [60, 72], 'Hold Off: normalne dodawanie do trzymanego akordu');
+  sb.noteOff(60, 0); sb.noteOff(72, 0);
+  eq(sb.chordPitches(), []);
+  for (now = 704; now <= 950; now += 4) sb.tick();
+  eq(sb.running, false, 'Hold Off: po 220 ms bez nut proces się kończy');
+});
+test('Hold: panic clears keys and latch but preserves the Hold setting', () => {
+  const { sb } = loadEngine();
+  setParams(sb, HOLD_PARAMS);
+  let now = 0; sb.nowMs = () => now;
+  sb.hold(1);
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  for (now = 0; now <= 300; now += 4) sb.tick();
+  sb.noteOff(60, 0); sb.noteOff(64, 0);
+  sb.panic();
+  eq([sb.P.hold, sb.heldCount(), sb.downCount(), sb.running], [1, 0, 0, false]);
+  sb.noteOn(70, 100, 0); sb.noteOff(70, 0);
+  eq([sb.chordPitches(), sb.downCount(), sb.running], [[70], 0, true]);
+  for (now = 304; now <= 900; now += 4) sb.tick();
+  eq(sb.running, true, 'po Panic i nowym akordzie Hold nadal podtrzymuje proces');
+});
+test('Hold + MPE: latched notes stop receiving expression from released keys; new chord gets its own source', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, HOLD_PARAMS, { startnotes: 1, targetnotes: 1, agate: 200, hold: 0 }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sb.hold(1);
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100]);
+  fakeNow = 25; sb.tick(); // k0: 60 z ch1, gate 200% -> offAt 525
+  midi.length = 0; fakeNow = 30;
+  sendBytes(sb, [0x81, 60, 0]); // puszczony klawisz źródłowy 60@ch1; akord nadal [60,64]
+  sendBytes(sb, [0xD1, 77]);    // ekspresja nie może trafić do zapamiętanej nuty
+  eq(midi, []);
+  sendBytes(sb, [0x82, 64, 0]); // teraz brak fizycznie trzymanych klawiszy
+  eq([sb.downCount(), sb.chordPitches()], [0, [60, 64]]);
+  sendBytes(sb, [0x91, 67, 100]); // nowy klawisz -> zastępuje akord, źródło 67@ch1
+  eq(sb.chordPitches(), [67]);
+  midi.length = 0;
+  fakeNow = 275; sb.tick(); // k1: 67 (nowe źródło ch1) na kanale member idx2
+  eq(midi, [[0x92, 67, 96]]);
+  midi.length = 0; fakeNow = 280;
+  sendBytes(sb, [0xD1, 80]); // ekspresja nowego, fizycznie trzymanego źródła 67@ch1
+  eq(midi, [[0xD2, 80]], 'ekspresja trafia tylko do nuty pochodzącej z aktywnego klawisza');
+});
+
 // --- 3. Pattern: stepInfo, trace (historia), preview (podglad)
 function round4(v) { return Math.round(v * 10000) / 10000; }
 function lastState(display) { return JSON.parse(display[display.length - 1][1]); }

@@ -1,7 +1,7 @@
 /*
  * Testy części webowej dokumentacji (bez DOM):
  *  - timeline.js: render klipu, pętle, zmiany akordu, Block, Runner vs render,
- *  - content.js: 22 kontrolki, geometria urządzenia, 5 przepisów Glass,
+ *  - content.js: 23 kontrolki, geometria urządzenia, 5 przepisów Glass,
  *  - przebiegi Glass: niepuste, różne, o zadanych parametrach,
  *  - sekcja B Knee Play 2: On the Beach (5 czteronutowych drabin) i Telescoping (9 etapów),
  *  - treść niezależna od plików na dysku i wolna od presetów.
@@ -123,6 +123,30 @@ test('Block A=3: [D+F] ↔ A w 6/8, 18 nut, długość z Gate 55%', () => {
   const res2 = T.render({ params: r.params, bpm: r.bpm, beatsPerBar: r.beatsPerBar, notes: r.notes, clipBars: 2, loops: 2 });
   assert.strictEqual(res2.events.length, 36);
   assert.deepStrictEqual(atClip(res2.events, 6, 'A'), [50, 53]);
+});
+
+test('Hold w timeline: zmiana akordu klipu zastępuje zapamiętany akord także przy wspólnej nucie', () => {
+  const params = Object.assign(M.cloneDefaults(), {
+    octaves: 1, startnotes: 3, targetnotes: 3, driftbars: 0, arate: 2,
+    ashape: 0, agate: 60, bon: 0, velocity: 96, accent: 0, hold: 1
+  });
+  const notes = [
+    { pitch: 60, start: 0, duration: 4 }, { pitch: 64, start: 0, duration: 4 }, { pitch: 67, start: 0, duration: 4 },
+    { pitch: 60, start: 4, duration: 4 }, { pitch: 65, start: 4, duration: 4 }, { pitch: 69, start: 4, duration: 4 }
+  ];
+  const res = T.render({ params, bpm: 120, beatsPerBar: 4, notes, clipBeats: 8, loops: 1 });
+  const inFirst = res.events.filter(e => e.xBeat < 4 - 1e-9).map(e => e.pitch);
+  const inSecond = res.events.filter(e => e.xBeat >= 4 - 1e-9).map(e => e.pitch);
+  assert(inFirst.includes(64) && inFirst.includes(67), 'pierwszy akord gra pełne C-dur');
+  assert.deepStrictEqual(Array.from(new Set(inSecond)).sort((a, b) => a - b), [60, 65, 69],
+    'drugi akord nie accumuluje nut 64/67 mimo wspólnego C i Hold On');
+  // Runner na żywo z Hold On daje ten sam przebieg przy zmianie akordu.
+  const clipBeats = 8, bpm = 120, msPerBeat = 60000 / bpm;
+  const runner = new T.Runner({ params, bpm, beatsPerBar: 4, notes, clipBeats });
+  runner.start(0);
+  for (let t = M.TICK_MS; t <= clipBeats * msPerBeat; t += M.TICK_MS) runner.tick(t);
+  const fmt = e => [e.voice, e.pitch, +e.xBeat.toFixed(4), +e.durationBeats.toFixed(4)].join(':');
+  assert.deepStrictEqual(runner.events.map(fmt), res.events.map(fmt));
 });
 
 test('Runner na żywo daje tę samą sekwencję co render offline (One, 1 obieg)', () => {
@@ -312,11 +336,11 @@ test('Telescoping: dziewięć etapów 6→4→3→2→1→2→3→4→6', () => 
 });
 
 console.log('\nTreść i geometria');
-test('22 parametry: Info View, widok i geometria wewnątrz 761×168', () => {
-  assert.strictEqual(M.PARAMS.length, 22);
+test('23 parametry: Info View, widok i geometria wewnątrz 761×168', () => {
+  assert.strictEqual(M.PARAMS.length, 23);
   const geo = C.device, seen = {};
   const all = Object.assign({}, geo.dials, geo.menus, geo.tabs, geo.toggles);
-  assert.strictEqual(Object.keys(all).length, 22);
+  assert.strictEqual(Object.keys(all).length, 23);
   M.PARAMS.forEach(p => {
     assert(C.info[p.key] && C.info[p.key][0] && C.info[p.key][1], 'brak Info View: ' + p.key);
     assert(C.device.dials[p.key] || C.device.menus[p.key] || C.device.tabs[p.key] || C.device.toggles[p.key], 'brak geometrii: ' + p.key);
@@ -327,7 +351,7 @@ test('22 parametry: Info View, widok i geometria wewnątrz 761×168', () => {
     assert(owner, 'parametr bez widoku: ' + p.key);
     assert(owner.zoomable && owner.region, 'widok parametru musi być zoomowalny: ' + p.key);
   });
-  assert.strictEqual(Object.keys(seen).length, 22);
+  assert.strictEqual(Object.keys(seen).length, 23);
   C.views.forEach(v => {
     if (!v.region) return;
     assert(v.region[0] >= 0 && v.region[1] >= 0 && v.region[0] + v.region[2] <= geo.width && v.region[1] + v.region[3] <= geo.height, 'region poza urządzeniem: ' + v.id);
@@ -397,10 +421,10 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   assert.deepStrictEqual(P.LCD_COLORS.bg, [15, 15, 15]);
   assert.deepStrictEqual(P.LCD_COLORS.frame, [64, 64, 64]);
   assert.deepStrictEqual(P.LCD_COLORS.title, [216, 216, 216]);
-  // 22 parametry: każdy ma geometrię w panelu i w content.js, w tym samym miejscu.
+  // 23 parametry: każdy ma geometrię w panelu i w content.js, w tym samym miejscu.
   const allPanel = Object.assign({}, P.DIAL_DEFS, P.MENU_DEFS, P.TAB_DEFS, P.TOGGLE_DEFS);
   const allContent = Object.assign({}, C.device.dials, C.device.menus, C.device.tabs, C.device.toggles);
-  assert.strictEqual(Object.keys(allPanel).length, 22);
+  assert.strictEqual(Object.keys(allPanel).length, 23);
   M.PARAMS.forEach(p => {
     assert(allPanel[p.key], 'brak kontrolki w panelu: ' + p.key);
     assert.deepStrictEqual(allPanel[p.key].rect, allContent[p.key], 'rect różni się od content.js: ' + p.key);
@@ -413,7 +437,19 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   assert.deepStrictEqual(P.GEOM.bars.A.full, [243, 61, 1, 45]);
   assert.deepStrictEqual(P.GEOM.bars.B.full, [243, 113, 1, 45]);
   assert.deepStrictEqual(C.device.viewTabs, { pattern: [16, 14, 56, 18], ladder: [76, 14, 56, 18] });
+  // Hold: 23. parametr, przycisk tekstowy w stylu displayu Arpeggiatora (bez podpisu).
+  assert.deepStrictEqual(P.TOGGLE_DEFS.hold.rect, [164, 14, 64, 18]);
+  assert.deepStrictEqual(C.device.toggles.hold, [164, 14, 64, 18]);
+  assert.strictEqual(P.TOGGLE_DEFS.hold.header, true);
+  assert.strictEqual(P.TOGGLE_DEFS.hold.button, true);
+  assert.strictEqual(P.TOGGLE_DEFS.hold.label, 'Hold');
+  assert(C.viewById.lcd.controls.includes('hold'), 'Hold należy do widoku LCD');
+  assert.strictEqual(P.formatLiveValue('hold', 0), 'Off');
+  assert.strictEqual(P.formatLiveValue('hold', 1), 'On');
   assert.strictEqual(P.CAPTION_DEFS.length, 8);
+  assert(C.device.captions.length === 8);
+  assert(P.CAPTION_DEFS.every(c => c.text !== 'Hold'), 'Hold ma etykietę w przycisku, nie w podpisie');
+  assert(!C.device.captions.some(r => r[0] === 154 && r[1] === 15), 'brak podpisu Hold w geometrii');
   // Formaty wartości na natywnych kontrolkach (bez "Off", "+0 st", "90%").
   assert.strictEqual(P.formatLiveValue('driftbars', 0), '0');
   assert.strictEqual(P.formatLiveValue('driftbars', 4), '4');
