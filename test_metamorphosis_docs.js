@@ -70,8 +70,8 @@ test('metadata: 23 params in Live order + defaults match device', () => {
   const shorts = M.PARAMS.map(p => p.shortname);
   assert.deepStrictEqual(shorts, [
     'Octaves', 'Start', 'Target', 'Evolve', 'Drift Bars', 'Drift Steps',
-    'A On', 'A Rate', 'A Rate Mode', 'A Shape', 'A Phase', 'A Gate', 'A Octave',
-    'B On', 'B Rate', 'B Rate Mode', 'B Shape', 'B Phase', 'B Gate', 'B Octave',
+    'A On', 'A Rate', 'A Rate Mode', 'A Shape', 'A Offset', 'A Gate', 'A Octave',
+    'B On', 'B Rate', 'B Rate Mode', 'B Shape', 'B Offset', 'B Gate', 'B Octave',
     'Velocity', 'Accent', 'Hold'
   ]);
   assert.strictEqual(M.PARAMS.length, 23);
@@ -97,6 +97,17 @@ test('metadata: 23 params in Live order + defaults match device', () => {
   assert.strictEqual(byKey.bshape.max, 11);
   assert.strictEqual(byKey.ashape.def, 0);
   assert.strictEqual(byKey.bshape.def, 2);
+  // Offset (dawniej Phase): native-Arpeggiator range -8..8, default 0, bipolar styling.
+  for (const key of ['aoffset', 'boffset']) {
+    assert.strictEqual(byKey[key].label, 'Offset');
+    assert.strictEqual(byKey[key].min, -8);
+    assert.strictEqual(byKey[key].max, 8);
+    assert.strictEqual(byKey[key].def, 0);
+  }
+  assert.strictEqual(byKey.aoffset.shortname, 'A Offset');
+  assert.strictEqual(byKey.aoffset.longname, 'A Offset');
+  assert.strictEqual(byKey.boffset.shortname, 'B Offset');
+  assert.strictEqual(byKey.boffset.longname, 'B Offset');
 });
 
 test('rate labels and stepMs: all 5 base rates x 3 modes match engine', () => {
@@ -231,8 +242,8 @@ test('evaluateStep: matches engine fireStep fields for random configs', () => {
     const P = {
       octaves: int(1, 3), startnotes: int(1, 12), targetnotes: int(1, 12), evolvebars: int(1, 16),
       driftbars: int(0, 16), driftsteps: int(1, 8),
-      aon: 1, arate: int(0, 4), aratemode: int(0, 2), ashape: shapes[int(0, 11)], aphase: int(0, 15), agate: int(5, 200), aoct: int(-2, 2),
-      bon: 1, brate: int(0, 4), bratemode: int(0, 2), bshape: shapes[int(0, 11)], bphase: int(0, 15), bgate: int(5, 200), boct: int(-2, 2),
+      aon: 1, arate: int(0, 4), aratemode: int(0, 2), ashape: shapes[int(0, 11)], aoffset: int(-8, 8), agate: int(5, 200), aoct: int(-2, 2),
+      bon: 1, brate: int(0, 4), bratemode: int(0, 2), bshape: shapes[int(0, 11)], boffset: int(-8, 8), bgate: int(5, 200), boct: int(-2, 2),
       velocity: int(1, 127), accent: int(0, 40)
     };
     setRealParams(engine.sb, P);
@@ -256,8 +267,8 @@ test('evaluateStep: matches engine fireStep fields for random configs', () => {
       const bar = Math.floor(beats / bpb + 1e-9);
       const ladder = engine.sb.buildLadder(chord.slice().sort((a, b) => a - b), P.octaves);
       let A = Math.min(ladder.length, engine.sb.activeCountAtBar(bar)); if (A < 1) A = 1;
-      const phase = isA ? P.aphase : P.bphase + engine.sb.driftAtBar(bar);
-      const idxs = Array.from(engine.sb.contourIndices(shape, k + phase, A));
+      const offset = isA ? P.aoffset : P.boffset + engine.sb.driftAtBar(bar);
+      const idxs = Array.from(engine.sb.contourIndices(shape, k + offset, A));
       const dur = Math.max(8, M.stepMs(rateIdx, modeIdx, bpm) * gate / 100);
       const info = M.evaluateStep(P, chord, voice, k, bpm, bpb);
       if (!ladder.length) { assert.strictEqual(info, null); continue; }
@@ -280,7 +291,7 @@ test('evaluateStep: matches engine fireStep fields for random configs', () => {
       assert.strictEqual(info.pitch, primary.pitch);
       assert.strictEqual(info.playable, expectedNotes.some(n => n.playable));
       assert.strictEqual(info.A, A);
-      assert.strictEqual(info.phase, phase);
+      assert.strictEqual(info.offset, offset);
       assert.strictEqual(info.velocity, primary.velocity);
       assert.strictEqual(info.durationMs, dur);
     }
@@ -290,8 +301,8 @@ test('evaluateStep: matches engine fireStep fields for random configs', () => {
 // ---------------------------------------------------------------- scheduler
 const PARAM_KEYS = [
   'octaves', 'startnotes', 'targetnotes', 'evolvebars', 'driftbars', 'driftsteps',
-  'arate', 'aratemode', 'ashape', 'aphase', 'agate', 'aoct',
-  'brate', 'bratemode', 'bshape', 'bphase', 'bgate', 'boct', 'velocity', 'accent'
+  'arate', 'aratemode', 'ashape', 'aoffset', 'agate', 'aoct',
+  'brate', 'bratemode', 'bshape', 'boffset', 'bgate', 'boct', 'velocity', 'accent'
 ];
 const RANGES = {};
 for (const p of M.PARAMS) if (p.key !== 'aon' && p.key !== 'bon') RANGES[p.key] = [p.min, p.max];
@@ -380,8 +391,8 @@ test('scheduler: default params — chord change, grace, idle stop, restart', ()
 
 test('Hold: engine and documentation model agree on latch, replace, add/remove and Hold-off stop', () => {
   const base = { octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 60, aoct: 0,
-    bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 0 };
+    aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 60, aoct: 0,
+    bon: 0, brate: 1, bratemode: 0, bshape: 0, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 0 };
   // Latch → nowy klawisz zastępuje akord → dodawanie przy trzymanym klawiszu →
   // powtórzona nuta usuwa → ponowne dodanie → Hold Off zatrzymuje zapamiętany proces.
   const a = runScenario(base, [60, 64], [
@@ -432,7 +443,7 @@ test('scheduler: 3/4 at 93 BPM, voice toggles, rate/shape/gate/octave changes', 
     { t: 2900, type: 'param', key: 'driftbars', value: 1 },
     { t: 2900, type: 'param', key: 'driftsteps', value: 3 },
     { t: 3100, type: 'param', key: 'bshape', value: 3 },
-    { t: 3300, type: 'param', key: 'bphase', value: 5 },
+    { t: 3300, type: 'param', key: 'boffset', value: 5 },
     { t: 3500, type: 'param', key: 'brate', value: 0 },
     { t: 3700, type: 'param', key: 'bgate', value: 200 },
     { t: 3900, type: 'param', key: 'boct', value: 2 },
@@ -517,8 +528,8 @@ test('stepInfo: matches model evaluateStep for random configs', () => {
     const P = {
       octaves: int(1, 3), startnotes: int(1, 12), targetnotes: int(1, 12), evolvebars: int(1, 16),
       driftbars: int(0, 16), driftsteps: int(1, 8),
-      aon: 1, arate: int(0, 4), aratemode: int(0, 2), ashape: shapes[int(0, 11)], aphase: int(0, 15), agate: int(5, 200), aoct: int(-2, 2),
-      bon: 1, brate: int(0, 4), bratemode: int(0, 2), bshape: shapes[int(0, 11)], bphase: int(0, 15), bgate: int(5, 200), boct: int(-2, 2),
+      aon: 1, arate: int(0, 4), aratemode: int(0, 2), ashape: shapes[int(0, 11)], aoffset: int(-8, 8), agate: int(5, 200), aoct: int(-2, 2),
+      bon: 1, brate: int(0, 4), bratemode: int(0, 2), bshape: shapes[int(0, 11)], boffset: int(-8, 8), bgate: int(5, 200), boct: int(-2, 2),
       velocity: int(1, 127), accent: int(0, 40)
     };
     setRealParams(sb, P);
@@ -544,7 +555,7 @@ test('stepInfo: matches model evaluateStep for random configs', () => {
         }
       }
       assert.ok(Math.abs(info.beats - model.beats) < 1e-9, 'beats mismatch');
-      assert.ok(Math.abs(info.phase - model.phase) < 1e-9, 'phase mismatch');
+      assert.ok(Math.abs(info.offset - model.offset) < 1e-9, 'offset mismatch');
       assert.ok(Math.abs(info.durationMs - model.durationMs) < 1e-6, 'durationMs mismatch');
       assert.ok(Math.abs(info.durationBeats - model.durationBeats) < 1e-9, 'durationBeats mismatch');
     }
@@ -622,8 +633,8 @@ test('mid-run slower rate change realigns engine and model identically (no silen
   const sb = engine.sb;
   const P = modelParams({
     octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
-    bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 50, boct: 0,
+    aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 50, aoct: 0,
+    bon: 1, brate: 1, bratemode: 0, bshape: 2, boffset: 0, bgate: 50, boct: 0,
     velocity: 96, accent: 12
   });
   setRealParams(sb, P);
@@ -665,8 +676,8 @@ test('Block: engine and documentation model agree on multi-note trace, preview a
   const sb = engine.sb;
   const P = modelParams({
     octaves: 1, startnotes: 3, targetnotes: 3, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 0, ashape: 11, aphase: 0, agate: 70, aoct: 0,
-    bon: 1, brate: 1, bratemode: 0, bshape: 11, bphase: 1, bgate: 50, boct: 0,
+    aon: 1, arate: 2, aratemode: 0, ashape: 11, aoffset: 0, agate: 70, aoct: 0,
+    bon: 1, brate: 1, bratemode: 0, bshape: 11, boffset: 1, bgate: 50, boct: 0,
     velocity: 96, accent: 12
   });
   setRealParams(sb, P);
@@ -741,8 +752,8 @@ test('sequenceCycle: matches model sequenceCycle for random configs and meters',
     const P = {
       octaves: int(1, 3), startnotes: int(1, 12), targetnotes: int(1, 12), evolvebars: int(1, 16),
       driftbars: int(0, 16), driftsteps: int(1, 8),
-      aon: rnd() < 0.85 ? 1 : 0, arate: int(0, 4), aratemode: int(0, 2), ashape: shapes[int(0, 11)], aphase: int(0, 15), agate: int(5, 200), aoct: int(-2, 2),
-      bon: rnd() < 0.85 ? 1 : 0, brate: int(0, 4), bratemode: int(0, 2), bshape: shapes[int(0, 11)], bphase: int(0, 15), bgate: int(5, 200), boct: int(-2, 2),
+      aon: rnd() < 0.85 ? 1 : 0, arate: int(0, 4), aratemode: int(0, 2), ashape: shapes[int(0, 11)], aoffset: int(-8, 8), agate: int(5, 200), aoct: int(-2, 2),
+      bon: rnd() < 0.85 ? 1 : 0, brate: int(0, 4), bratemode: int(0, 2), bshape: shapes[int(0, 11)], boffset: int(-8, 8), bgate: int(5, 200), boct: int(-2, 2),
       velocity: int(1, 127), accent: int(0, 40)
     };
     setRealParams(sb, P);
@@ -795,8 +806,8 @@ test('sequenceCycle: formula period is minimal for curated scenarios', () => {
         const b1 = Math.floor((k * r) / bpb + 1e-9);
         const b2 = Math.floor(((k + nInt) * r) / bpb + 1e-9);
         if (Math.min(K, M.activeCountAtBar(P, b1)) !== Math.min(K, M.activeCountAtBar(P, b2))) return false;
-        const ph1 = voice === 'A' ? P.aphase : P.bphase + M.driftAtBar(P, b1);
-        const ph2 = voice === 'A' ? P.aphase : P.bphase + M.driftAtBar(P, b2);
+        const ph1 = voice === 'A' ? P.aoffset : P.boffset + M.driftAtBar(P, b1);
+        const ph2 = voice === 'A' ? P.aoffset : P.boffset + M.driftAtBar(P, b2);
         if (JSON.stringify(M.contourIndices(shape, k + ph1, A)) !== JSON.stringify(M.contourIndices(shape, k + nInt + ph2, A))) return false;
       }
     }

@@ -50,7 +50,7 @@ var S = {
   start: 2, target: 6, drift: 0, driftSteps: 1, driftBars: 4, evolveBars: 2,
   octaves: 2, agate: 70, bgate: 55, aoct: 0, boct: 0, velocity: 96, accent: 12,
   aOn: 1, bOn: 1, aRate: "1/8", bRate: "1/16", aRateMode: "Straight", bRateMode: "Straight",
-  aShape: "Up", bShape: "UpDown", aPhase: 0, bPhase: 0, bPhaseStatic: 0,
+  aShape: "Up", bShape: "UpDown", aOffset: 0, bOffset: 0, bOffsetStatic: 0,
   aLast: -1, bLast: -1, aNote: -1, bNote: -1,
   bpm: 120, beatsPerBar: 4,
   view: "pattern", lad: [], cyc: null, tr: { a: [], b: [] }, pv: { a: [], b: [] }

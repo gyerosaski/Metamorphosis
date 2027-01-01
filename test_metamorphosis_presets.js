@@ -30,7 +30,7 @@ function test(name, fn) {
 }
 
 const EXPECTED_SHORTNAMES = {
-  aphase: 'Phase', bphase: 'Phase',
+  aoffset: 'Offset', boffset: 'Offset',
   agate: 'Gate', bgate: 'Gate',
   aoct: 'Octave', boct: 'Octave'
 };
@@ -227,6 +227,12 @@ test('Block Chorus: A=6 alternates lower dyad [0+1] and upper triad [3+4+5]', ()
   assert.deepStrictEqual(s1.notes.map(n => n.idx), [3, 4, 5]);
   assert.deepStrictEqual(s0.notes.map(n => n.velocity), [106, 92]);
   assert.deepStrictEqual(s1.notes.map(n => n.velocity), [92, 92, 92]);
+});
+
+test('preset 07 Dotted Steps: B Offset 2 within the -8..8 range', () => {
+  const p = presets.find(x => x.id === '07');
+  assert.strictEqual(p.params.aoffset, 0);
+  assert.strictEqual(p.params.boffset, 2);
 });
 
 test('process presets: Additive Bloom 2->6 over 8 bars, Subtractive Tide 6->2 over 4 bars', () => {

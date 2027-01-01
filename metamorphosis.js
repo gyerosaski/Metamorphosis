@@ -20,8 +20,8 @@ var SHAPE_MAX = SHAPE_LABELS.length - 1;
 var P = {
   octaves: 2, startnotes: 2, targetnotes: 6, evolvebars: 2,
   driftbars: 4, driftsteps: 1,
-  aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 70, aoct: 0,
-  bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 55, boct: 0,
+  aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 70, aoct: 0,
+  bon: 1, brate: 1, bratemode: 0, bshape: 2, boffset: 0, bgate: 55, boct: 0,
   velocity: 96, accent: 12, hold: 0
 };
 
@@ -176,7 +176,7 @@ function aratemode(v) {
   changed();
 }
 function ashape(v) { P.ashape = clampInt(v, 0, SHAPE_MAX); changed(); }
-function aphase(v) { P.aphase = clampInt(v, 0, 15); changed(); }
+function aoffset(v) { P.aoffset = clampInt(v, -8, 8); changed(); }
 function agate(v) { P.agate = clamp(Number(v), 5, 200); changed(); }
 function aoct(v) { P.aoct = clampInt(v, -2, 2); changed(); }
 function bon(v) { var n = v ? 1 : 0; if (!n && P.bon) releaseVoice("B"); P.bon = n; changed(); }
@@ -191,7 +191,7 @@ function bratemode(v) {
   changed();
 }
 function bshape(v) { P.bshape = clampInt(v, 0, SHAPE_MAX); changed(); }
-function bphase(v) { P.bphase = clampInt(v, 0, 15); changed(); }
+function boffset(v) { P.boffset = clampInt(v, -8, 8); changed(); }
 function bgate(v) { P.bgate = clamp(Number(v), 5, 200); changed(); }
 function boct(v) { P.boct = clampInt(v, -2, 2); changed(); }
 function velocity(v) { P.velocity = clampInt(v, 1, 127); changed(); }
@@ -848,8 +848,9 @@ function stepInfo(voice, k) {
   var A = Math.min(ladderLen, nominalA);
   if (A < 1) A = 1;
 
-  var phase = isA ? P.aphase : (P.bphase + driftAtBar(bar));
-  var idxs = contourIndices(shape, k + phase, A);
+  var staticOffset = isA ? P.aoffset : P.boffset;
+  var offset = isA ? staticOffset : (staticOffset + driftAtBar(bar));
+  var idxs = contourIndices(shape, k + offset, A);
   var accentMax = clampInt(P.accent, 0, 40);
   var notes = [];
   var anyPlayable = false;
@@ -878,7 +879,7 @@ function stepInfo(voice, k) {
     rateLabel: rateLabel(rate, mode),
     stepBeats: stepBeats, beats: beats, bar: bar,
     ladderLen: ladderLen, nominalA: nominalA, A: A,
-    phase: phase, idx: primary.idx, pitch: primary.pitch, playable: anyPlayable,
+    staticOffset: staticOffset, offset: offset, idx: primary.idx, pitch: primary.pitch, playable: anyPlayable,
     velocity: primary.velocity, accentApplied: primary.accentApplied,
     notes: notes,
     durationMs: dur, durationBeats: dur / msPerBeat
@@ -1291,7 +1292,7 @@ function sendDisplay(force) {
     aRateMode: RATE_MODE_LABELS[clampInt(P.aratemode, 0, RATE_MODE_MAX)],
     bRateMode: RATE_MODE_LABELS[clampInt(P.bratemode, 0, RATE_MODE_MAX)],
     aShape: SHAPE_LABELS[clampInt(P.ashape, 0, SHAPE_MAX)], bShape: SHAPE_LABELS[clampInt(P.bshape, 0, SHAPE_MAX)],
-    aPhase: P.aphase, bPhase: P.bphase + drift, bPhaseStatic: P.bphase,
+    aOffset: P.aoffset, bOffset: P.boffset + drift, bOffsetStatic: P.boffset,
     aLast: lastIdxA, bLast: lastIdxB,
     aNote: lastNoteA, bNote: lastNoteB,
     bpm: Math.round(bpm * 10) / 10,

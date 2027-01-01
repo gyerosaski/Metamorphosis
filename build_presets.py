@@ -37,6 +37,31 @@ SHAPE_OPTIONS = [
     "Up", "Down", "UpDown", "DownUp", "OutIn", "InOut",
     "Trill", "Wave", "Rock", "Pedal", "Fifth", "Block",
 ]
+PARAM_SHORTNAMES = {
+    "octaves": "Octaves",
+    "startnotes": "Start",
+    "targetnotes": "Target",
+    "evolvebars": "Evolve",
+    "driftbars": "Drift Bars",
+    "driftsteps": "Drift Steps",
+    "aon": "A On",
+    "arate": "A Rate",
+    "aratemode": "A Rate Mode",
+    "ashape": "A Shape",
+    "aoffset": "Offset",
+    "agate": "Gate",
+    "aoct": "Octave",
+    "bon": "B On",
+    "brate": "B Rate",
+    "bratemode": "B Rate Mode",
+    "bshape": "B Shape",
+    "boffset": "Offset",
+    "bgate": "Gate",
+    "boct": "Octave",
+    "velocity": "Velocity",
+    "accent": "Accent",
+    "hold": "Hold",
+}
 
 # (key in presets.json, XML parameter Name, min, max, default, enum options or None)
 PARAM_SCHEMA = [
@@ -50,14 +75,14 @@ PARAM_SCHEMA = [
     ("arate", "A Rate", 0, 4, 2, RATE_OPTIONS),
     ("aratemode", "A Rate Mode", 0, 2, 0, RATE_MODE_OPTIONS),
     ("ashape", "A Shape", 0, 11, 0, SHAPE_OPTIONS),
-    ("aphase", "A Phase", 0, 15, 0, None),
+    ("aoffset", "A Offset", -8, 8, 0, None),
     ("agate", "A Gate", 5, 200, 70, None),
     ("aoct", "A Octave", -2, 2, 0, None),
     ("bon", "B On", 0, 1, 1, ["Off", "On"]),
     ("brate", "B Rate", 0, 4, 1, RATE_OPTIONS),
     ("bratemode", "B Rate Mode", 0, 2, 0, RATE_MODE_OPTIONS),
     ("bshape", "B Shape", 0, 11, 2, SHAPE_OPTIONS),
-    ("bphase", "B Phase", 0, 15, 0, None),
+    ("boffset", "B Offset", -8, 8, 0, None),
     ("bgate", "B Gate", 5, 200, 55, None),
     ("boct", "B Octave", -2, 2, 0, None),
     ("velocity", "Velocity", 1, 127, 96, None),
@@ -170,6 +195,9 @@ def validate_template(text: str) -> None:
         got_name = el.find("Name")
         if got_name is None or got_name.get("Value") != xml_name:
             fail(f"template parameter #{idx}: Name is not {xml_name!r}")
+        got_short = el.find("ShortName")
+        if got_short is None or got_short.get("Value") != PARAM_SHORTNAMES[key]:
+            fail(f"template parameter #{idx} ({key}): ShortName is not {PARAM_SHORTNAMES[key]!r}")
         if el.find("MinValue").get("Value") != str(lo) or el.find("MaxValue").get("Value") != str(hi):
             fail(f"template parameter #{idx} ({key}): range mismatch")
         if el.find("Default").get("Value") != str(default):

@@ -19,20 +19,20 @@
     startnotes: ['Początkowa liczba nut', 'Ustawia liczbę aktywnych stopni drabiny na początku procesu: od 1 do 12. Jeśli wartość jest mniejsza od Target, nuty są stopniowo dodawane, a jeśli większa — odejmowane.'],
     targetnotes: ['Docelowa liczba nut', 'Ustawia końcową liczbę aktywnych stopni drabiny: od 1 do 12. Proces zmierza do niej o jeden stopień co Evolve Bars taktów; wartość mniejsza od Start oznacza odejmowanie nut.'],
     evolvebars: ['Tempo zmian drabiny', 'Określa, co ile taktów zmienia się liczba aktywnych nut: od 1 do 16. Wartość 1 oznacza zmianę co takt, a 2 — co dwa takty.'],
-    driftbars: ['Interwał dryfu fazy', 'Ustawia, co ile taktów głos B przesuwa fazę o wartość Drift Steps: od 0 do 16. Wartość 0 wyłącza dryf fazy, a 1 przesuwa głos B co takt.'],
+    driftbars: ['Interwał dryfu fazy', 'Ustawia, co ile taktów głos B przesuwa offset o wartość Drift Steps: od 0 do 16. Wartość 0 wyłącza dryf fazy, a 1 przesuwa głos B co takt.'],
     driftsteps: ['Krok dryfu fazy', 'Określa, o ile kroków wzorca głos B przesuwa się przy każdym dryfie: od 1 do 8. Większa wartość mocniej rozsuwa głosy A i B.'],
     aon: ['Głos A', 'Włącza lub wyłącza głos A. Wyłączenie natychmiast zwalnia jego brzmiące nuty, a ustawienia głosu pozostają zapamiętane.'],
     arate: ['Długość kroku głosu A', 'Wybiera podstawową długość kroku głosu A: 1/32, 1/16, 1/8, 1/4 lub 1/2. Wariant rytmiczny — prosty, triolowy lub z kropką — ustawia sąsiedni przełącznik A Rate Mode.'],
     aratemode: ['Tryb długości kroku głosu A', 'Wybiera wariant rytmiczny podstawowej długości kroku głosu A: Straight (prosty), Triplet (triola, 2/3 wartości) lub Dotted (z kropką, 1,5× wartości). Na przykład 1/8 z trybem Triplet daje 1/8T.'],
     ashape: ['Kształt konturu głosu A', 'Wybiera kształt konturu głosu A: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Trill, Wave, Rock, Pedal i Fifth skupiają się na wybranych stopniach, a Block gra naprzemiennie dolną parę i górny blok (do 3 nut).'],
-    aphase: ['Przesunięcie fazy głosu A', 'Ustawia stałe przesunięcie głosu A w krokach wzorca: od 0 do 15. Wartość 0 zaczyna kontur od pierwszego kroku, a większe wartości przesuwają go w przód.'],
+    aoffset: ['Przesunięcie wzorca głosu A', 'Przesuwa początek wzorca głosu A o wybraną liczbę kroków: od -8 do +8. Wartość 0 zaczyna kontur od pierwszego kroku, wartości dodatnie przesuwają go w przód, a ujemne w tył.'],
     agate: ['Długość nut głosu A', 'Ustawia długość nut głosu A jako procent kroku: od 5 do 200%. Wartości powyżej 100% powodują nakładanie się kolejnych nut (legato).'],
     aoct: ['Transpozycja oktawowa głosu A', 'Przesuwa głos A w górę lub w dół o wybraną liczbę oktaw: od -2 do +2. Wartość 0 pozostawia nuty na pierwotnej wysokości.'],
     bon: ['Głos B', 'Włącza lub wyłącza głos B, czyli głos fazowy. Wyłączenie natychmiast zwalnia jego nuty, a ustawienia głosu pozostają zapamiętane.'],
     brate: ['Długość kroku głosu B', 'Wybiera podstawową długość kroku głosu B: 1/32, 1/16, 1/8, 1/4 lub 1/2. Wariant rytmiczny ustawia sąsiedni przełącznik B Rate Mode, niezależnie od głosu A.'],
     bratemode: ['Tryb długości kroku głosu B', 'Wybiera wariant rytmiczny podstawowej długości kroku głosu B: Straight (prosty), Triplet (triola, 2/3 wartości) lub Dotted (z kropką, 1,5× wartości). Różne tryby głosów A i B tworzą polirytmię.'],
-    bshape: ['Kształt konturu głosu B', 'Wybiera kształt konturu głosu B: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Kształt działa na tej samej drabinie co głos A, ale z własną fazą; Block może grać kilka nut w jednym kroku.'],
-    bphase: ['Początkowa faza głosu B', 'Ustawia początkową fazę głosu B w krokach wzorca: od 0 do 15. Do tej wartości co Drift Bars taktów dodawany jest dryf fazy.'],
+    bshape: ['Kształt konturu głosu B', 'Wybiera kształt konturu głosu B: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Kształt działa na tej samej drabinie co głos A, ale z własnym offsetem; Block może grać kilka nut w jednym kroku.'],
+    boffset: ['Początkowe przesunięcie głosu B', 'Ustawia początkowe przesunięcie wzorca głosu B w krokach: od -8 do +8. Do tej wartości co Drift Bars taktów dodawany jest dryf fazy.'],
     bgate: ['Długość nut głosu B', 'Ustawia długość nut głosu B jako procent kroku: od 5 do 200%. Wartości powyżej 100% powodują nakładanie się kolejnych nut (legato).'],
     boct: ['Transpozycja oktawowa głosu B', 'Przesuwa głos B w górę lub w dół o wybraną liczbę oktaw: od -2 do +2. Wartość 0 pozostawia nuty na pierwotnej wysokości.'],
     velocity: ['Bazowe velocity nut', 'Ustawia podstawowe velocity generowanych nut: od 1 do 127. Do tej wartości dodawany jest Accent, gdy nuta wypada na pierwszym stopniu drabiny.'],
@@ -57,8 +57,8 @@
       octaves: [248, 8, 50, 47], startnotes: [313, 8, 50, 47], targetnotes: [378, 8, 50, 47],
       evolvebars: [443, 8, 50, 47], driftbars: [508, 8, 50, 47], driftsteps: [579, 8, 48, 47],
       velocity: [642, 8, 48, 47], accent: [705, 8, 48, 47],
-      aphase: [579, 60, 48, 47], agate: [642, 60, 48, 47], aoct: [705, 60, 48, 47],
-      bphase: [579, 112, 48, 47], bgate: [642, 112, 48, 47], boct: [705, 112, 48, 47]
+      aoffset: [579, 60, 48, 47], agate: [642, 60, 48, 47], aoct: [705, 60, 48, 47],
+      boffset: [579, 112, 48, 47], bgate: [642, 112, 48, 47], boct: [705, 112, 48, 47]
     },
     menus: {
       arate: [310, 77, 52, 20], ashape: [500, 77, 64, 20],
@@ -113,8 +113,8 @@
       region: [508, 8, 119, 47], zoomable: true,
       info: 'Przesuwanie głosu B względem A co Drift Bars taktów.',
       lead: 'Głos B może powoli odjeżdżać od A: co określoną liczbę taktów jego wzorzec przesuwa się o Drift Steps kroków.',
-      body: 'Dryf zmienia tylko fazę głosu B. Gdy Drift Bars = 0, dryf jest wyłączony. Przy wartości 1 i Drift Steps 1 głos B przesuwa się o jeden krok po każdym takcie. Faza B to B Phase + floor(bar / Drift Bars) × Drift Steps.',
-      formula: 'faza(B, bar) = B Phase + floor(bar / Drift Bars) × Drift Steps',
+      body: 'Dryf zmienia tylko offset głosu B. Gdy Drift Bars = 0, dryf jest wyłączony. Przy wartości 1 i Drift Steps 1 głos B przesuwa się o jeden krok po każdym takcie. Efektywny offset głosu B to B Offset + floor(bar / Drift Bars) × Drift Steps.',
+      formula: 'offset(B, bar) = B Offset + floor(bar / Drift Bars) × Drift Steps',
       tips: [
         'Dryf nie resetuje się przy pętli klipu — liczy się od startu procesu.',
         'Dla Drift Steps równego wielokrotności okresu konturu B dryf jest niewidoczny.',
@@ -137,28 +137,28 @@
     {
       id: 'voiceA', num: 5, title: 'Voice A', short: 'głos kotwicy',
       region: [241, 60, 512, 47], zoomable: true,
-      info: 'Pierwszy głos: włącznik, Rate, tryb, Shape, Phase, Gate i Octave.',
-      lead: 'Głos A to zwykle stabilna warstwa wzorca. Ma własny rytm, kształt konturu, fazę, długość nut i transpozycję.',
-      body: 'Rate wybiera bazę rytmu, a sąsiedni przełącznik Mode — Straight, Triplet lub Dotted. Shape decyduje, które stopnie drabiny są grane w kolejnych krokach. Phase przesuwa wzorzec, Gate wydłuża lub skraca nuty (procent kroku), a Octave transponuje cały głos.',
+      info: 'Pierwszy głos: włącznik, Rate, tryb, Shape, Offset, Gate i Octave.',
+      lead: 'Głos A to zwykle stabilna warstwa wzorca. Ma własny rytm, kształt konturu, offset, długość nut i transpozycję.',
+      body: 'Rate wybiera bazę rytmu, a sąsiedni przełącznik Mode — Straight, Triplet lub Dotted. Shape decyduje, które stopnie drabiny są grane w kolejnych krokach. Offset przesuwa początek wzorca w przód lub w tył (od -8 do +8 kroków), Gate wydłuża lub skraca nuty (procent kroku), a Octave transponuje cały głos.',
       tips: [
         'Trill, Wave, Rock, Pedal i Fifth używają tylko wybranych stopni drabiny.',
         'Block gra wielodźwięki: parę dolną na zmianę z górnym blokiem do 3 nut.',
         'Wyłączenie On natychmiast zwalnia nuty A; ustawienia zostają zapamiętane.'
       ],
-      controls: ['aon', 'arate', 'aratemode', 'ashape', 'aphase', 'agate', 'aoct']
+      controls: ['aon', 'arate', 'aratemode', 'ashape', 'aoffset', 'agate', 'aoct']
     },
     {
       id: 'voiceB', num: 6, title: 'Voice B', short: 'głos fazowy',
       region: [241, 112, 512, 47], zoomable: true,
-      info: 'Drugi głos: niezależny rytm, kształt i faza, z możliwością dryfu.',
+      info: 'Drugi głos: niezależny rytm, kształt i offset, z możliwością dryfu.',
       lead: 'Głos B korzysta z tej samej drabiny co A, ale może mieć własny kontur, rytm, Gate i oktawę. Dryf fazy działa właśnie na niego.',
-      body: 'Dzięki niezależnym ustawieniom A i B mogą tworzyć kanon (ten sam kontur w innym czasie), polirytmię (różne Rate/Mode) albo warstwę basową (wolny Pedal z Octave −1). B Phase to faza początkowa; do niej dochodzi dryf liczony co Drift Bars taktów.',
+      body: 'Dzięki niezależnym ustawieniom A i B mogą tworzyć kanon (ten sam kontur w innym czasie), polirytmię (różne Rate/Mode) albo warstwę basową (wolny Pedal z Octave −1). B Offset to początkowe przesunięcie wzorca; do niego dochodzi dryf liczony co Drift Bars taktów.',
       tips: [
         'Kanon fazowy: A i B grają ten sam kształt, a dryf B co takt tworzy przesunięcie.',
         'Pedal z Gate 200% i Octave −1 daje długi bas pod trillem lub falą głosu A.',
         'Przy wyłączonym B dolna rolka pokazuje tylko żółte nuty A, a proces nadal liczy takty.'
       ],
-      controls: ['bon', 'brate', 'bratemode', 'bshape', 'bphase', 'bgate', 'boct']
+      controls: ['bon', 'brate', 'bratemode', 'bshape', 'boffset', 'bgate', 'boct']
     },
     {
       id: 'rolls', num: 7, title: 'Dwa piano rolle', short: 'akord → przebieg', zoomable: false,
@@ -169,7 +169,7 @@
       tips: [
         'Kliknij i przeciągnij na pustym polu górnej rolki, aby narysować nutę.',
         'Przeciągnij nutę, aby zmienić wysokość lub czas; chwyć prawą krawędź, aby zmienić długość.',
-        'Kliknij nutę w dolnej rolce, aby zobaczyć, z którego kroku, stopnia i fazy powstała.'
+        'Kliknij nutę w dolnej rolce, aby zobaczyć, z którego kroku, stopnia i offsetu powstała.'
       ],
       controls: []
     },
@@ -401,8 +401,8 @@
 
   var BEACH_BASE_PARAMS = fullParams({
     octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 1, ashape: SHAPE_UPDOWN, aphase: 0, agate: 90, aoct: 0,
-    bon: 0, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 55, boct: 0,
+    aon: 1, arate: 2, aratemode: 1, ashape: SHAPE_UPDOWN, aoffset: 0, agate: 90, aoct: 0,
+    bon: 0, brate: 1, bratemode: 0, bshape: 2, boffset: 0, bgate: 55, boct: 0,
     velocity: 108, accent: 6
   });
 
@@ -594,14 +594,14 @@
         {
           id: 'voices', title: 'Poznaj głosy A i B', kicker: 'Krok 3 · Głosy',
           lead: 'A i B to dwa niezależne strumienie nut na tej samej drabinie.',
-          body: 'W przykładzie A gra 1/8 Up, a B 1/8 UpDown z innym Gate. Możesz zmienić każdemu Rate, tryb Straight/Triplet/Dotted, kształt Shape, fazę, Gate i oktawę. Wyłączenie On natychmiast zwalnia nuty danego głosu.',
+          body: 'W przykładzie A gra 1/8 Up, a B 1/8 UpDown z innym Gate. Możesz zmienić każdemu Rate, tryb Straight/Triplet/Dotted, kształt Shape, Offset, Gate i oktawę. Wyłączenie On natychmiast zwalnia nuty danego głosu.',
           html: '<p>Spróbuj zmienić Shape głosu B na Trill lub Block i patrz na dolną rolkę. Kształty Trill, Wave, Rock, Pedal i Fifth koncentrują się na wybranych stopniach drabiny, a Block gra kilka nut w jednym kroku.</p>',
           focus: 'voiceA', apply: null
         },
         {
           id: 'lcd', title: 'Odczytaj LCD i dolną rolkę', kicker: 'Krok 4 · Odczyt',
           lead: 'LCD pokazuje przebieg lub drabinę w skali jednego taktu, a rolka — cały klip.',
-          body: 'Panel LCD domyślnie otwiera Pattern: po lewej stronie playheada są nuty już zagrane, po prawej podgląd kolejnych kroków. Kliknij Ladder, aby zobaczyć drabinę akordu i znaczniki A/B. Żółty to głos A, cyjanowy B. W dolnym piano rollu najedź na nutę, aby zobaczyć jej pochodzenie: stopień drabiny, krok, fazę i velocity.',
+          body: 'Panel LCD domyślnie otwiera Pattern: po lewej stronie playheada są nuty już zagrane, po prawej podgląd kolejnych kroków. Kliknij Ladder, aby zobaczyć drabinę akordu i znaczniki A/B. Żółty to głos A, cyjanowy B. W dolnym piano rollu najedź na nutę, aby zobaczyć jej pochodzenie: stopień drabiny, krok, offset i velocity.',
           html: '<p>W stopce LCD zobaczysz `Run · BPM` oraz licznik cyklu: `intro k/pre` w czasie dochodzenia do Target, a potem `bar c/L` w powtarzalnym cyklu.</p>',
           focus: 'lcd', apply: null
         },
@@ -609,7 +609,7 @@
           id: 'play', title: 'Zagraj i sprawdź, co słyszysz', kicker: 'Krok 5 · Odtwarzanie',
           lead: 'Uruchom klip i porównaj obie rolki w ruchu.',
           body: 'Play uruchamia odtwarzanie. Możesz włączyć dźwięk demo w pasku transportu, zmieniać parametry w trakcie gry i rysować nowe nuty — urządzenie od następnego kroku użyje nowego akordu lub ustawień, nie resetując fazy. Zatrzymanie zwalnia nuty i po 220 ms zeruje proces, jak w Live.',
-          html: '<p>Kliknij <b>Zagraj</b>, a potem w dolnym rollu kliknij dowolną cyjanową nutę B w późniejszym takcie. Zobaczysz, jak faza B rośnie wraz z dryfem.</p>',
+          html: '<p>Kliknij <b>Zagraj</b>, a potem w dolnym rollu kliknij dowolną cyjanową nutę B w późniejszym takcie. Zobaczysz, jak offset B rośnie wraz z dryfem.</p>',
           focus: 'rolls', apply: 'demo+play', applyLabel: 'Wczytaj przykład i zagraj', setup: BASICS_DEMO
         }
       ]
@@ -641,7 +641,7 @@
     },
     {
       id: 'chord-change', title: 'Zmiana akordu w trakcie',
-      text: 'Gdy akord się zmienia, proces nie resetuje się: nowy akord działa od następnego kroku. Faza, licznik taktów i dryf biegną dalej.'
+      text: 'Gdy akord się zmienia, proces nie resetuje się: nowy akord działa od następnego kroku. Offset, licznik taktów i dryf biegną dalej.'
     },
     {
       id: 'release', title: 'Puszczenie nut i tolerancja',

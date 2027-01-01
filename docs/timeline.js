@@ -143,7 +143,7 @@
       bar: meta.bar, k: meta.k, idx: meta.idx, ladderIndex: meta.ladderIndex,
       basePitch: meta.basePitch, accentApplied: meta.accentApplied, accent: meta.accentApplied > 0,
       A: meta.A, ladderLen: meta.ladderLen, shape: meta.shape, shapeLabel: meta.shapeLabel,
-      phase: meta.phase, staticPhase: meta.staticPhase, drift: meta.drift,
+      offset: meta.offset, staticOffset: meta.staticOffset, drift: meta.drift,
       gate: meta.gate, octave: meta.octave, rateLabel: meta.rateLabel,
       rateModeLabel: meta.rateModeLabel, patternStep: meta.patternStep,
       loop: Math.floor((clipBeat + 1e-6) / clipBeats),
@@ -246,7 +246,7 @@
               bar: info.bar, k: k, idx: n.idx, ladderIndex: n.ladderIndex, basePitch: n.basePitch,
               accentApplied: n.accentApplied, accent: n.accentApplied > 0, A: info.A,
               ladderLen: info.ladderLen, shape: info.shape, shapeLabel: info.shapeLabel,
-              phase: info.phase, staticPhase: info.staticPhase, drift: info.drift, gate: info.gate,
+              offset: info.offset, staticOffset: info.staticOffset, drift: info.drift, gate: info.gate,
               octave: info.octave, rateLabel: info.rateLabel, rateModeLabel: info.rateModeLabel,
               patternStep: info.patternStep
             };

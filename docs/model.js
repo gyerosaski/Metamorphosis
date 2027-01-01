@@ -31,8 +31,8 @@
   var DEFAULTS = {
     octaves: 2, startnotes: 2, targetnotes: 6, evolvebars: 2,
     driftbars: 4, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 70, aoct: 0,
-    bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 55, boct: 0,
+    aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 70, aoct: 0,
+    bon: 1, brate: 1, bratemode: 0, bshape: 2, boffset: 0, bgate: 55, boct: 0,
     velocity: 96, accent: 12, hold: 0
   };
 
@@ -61,7 +61,7 @@
     {
       key: 'driftbars', label: 'Drift Bars', title: 'Interwał dryfu fazy', group: 'process',
       shortname: 'Drift Bars', longname: 'Drift Bars', kind: 'range', min: 0, max: 16, def: 4,
-      annotation: 'Ustawia, co ile taktów głos B przesuwa fazę o wartość Drift Steps: od 0 do 16. Wartość 0 wyłącza dryf fazy, a 1 przesuwa głos B co takt.'
+      annotation: 'Ustawia, co ile taktów głos B przesuwa offset o wartość Drift Steps: od 0 do 16. Wartość 0 wyłącza dryf fazy, a 1 przesuwa głos B co takt.'
     },
     {
       key: 'driftsteps', label: 'Drift Steps', title: 'Krok dryfu fazy', group: 'process',
@@ -92,9 +92,9 @@
       annotation: 'Wybiera kształt konturu głosu A: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Trill, Wave, Rock, Pedal i Fifth skupiają się na wybranych stopniach, a Block gra naprzemiennie dolną parę i górny blok (do 3 nut).'
     },
     {
-      key: 'aphase', label: 'Phase', title: 'Przesunięcie fazy głosu A', group: 'voiceA',
-      shortname: 'A Phase', longname: 'A Phase', kind: 'range', min: 0, max: 15, def: 0,
-      annotation: 'Ustawia stałe przesunięcie głosu A w krokach wzorca: od 0 do 15. Wartość 0 zaczyna kontur od pierwszego kroku, a większe wartości przesuwają go w przód.'
+      key: 'aoffset', label: 'Offset', title: 'Przesunięcie wzorca głosu A', group: 'voiceA',
+      shortname: 'A Offset', longname: 'A Offset', kind: 'range', min: -8, max: 8, def: 0,
+      annotation: 'Przesuwa początek wzorca głosu A o wybraną liczbę kroków: od -8 do +8. Wartość 0 zaczyna kontur od pierwszego kroku, wartości dodatnie przesuwają go w przód, a ujemne w tył.'
     },
     {
       key: 'agate', label: 'Gate', title: 'Długość nut głosu A', group: 'voiceA',
@@ -127,12 +127,12 @@
       key: 'bshape', label: 'Shape', title: 'Kształt konturu głosu B', group: 'voiceB',
       shortname: 'B Shape', longname: 'B Shape', kind: 'select', min: 0, max: SHAPE_MAX, def: 2,
       options: SHAPE_LABELS,
-      annotation: 'Wybiera kształt konturu głosu B: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Kształt działa na tej samej drabinie co głos A, ale z własną fazą; Block może grać kilka nut w jednym kroku.'
+      annotation: 'Wybiera kształt konturu głosu B: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Kształt działa na tej samej drabinie co głos A, ale z własnym offsetem; Block może grać kilka nut w jednym kroku.'
     },
     {
-      key: 'bphase', label: 'Phase', title: 'Początkowa faza głosu B', group: 'voiceB',
-      shortname: 'B Phase', longname: 'B Phase', kind: 'range', min: 0, max: 15, def: 0,
-      annotation: 'Ustawia początkową fazę głosu B w krokach wzorca: od 0 do 15. Do tej wartości co Drift Bars taktów dodawany jest dryf fazy.'
+      key: 'boffset', label: 'Offset', title: 'Początkowe przesunięcie głosu B', group: 'voiceB',
+      shortname: 'B Offset', longname: 'B Offset', kind: 'range', min: -8, max: 8, def: 0,
+      annotation: 'Ustawia początkowe przesunięcie wzorca głosu B w krokach: od -8 do +8. Do tej wartości co Drift Bars taktów dodawany jest dryf fazy.'
     },
     {
       key: 'bgate', label: 'Gate', title: 'Długość nut głosu B', group: 'voiceB',
@@ -430,10 +430,10 @@
     var A = Math.min(ladder.length, nominalA);
     if (A < 1) A = 1;
 
-    var staticPhase = isA ? clampInt(params.aphase, 0, 15) : clampInt(params.bphase, 0, 15);
+    var staticOffset = isA ? clampInt(params.aoffset, -8, 8) : clampInt(params.boffset, -8, 8);
     var drift = driftAtBar(params, bar);
-    var phase = isA ? staticPhase : (staticPhase + drift);
-    var patternStep = k + phase;
+    var offset = isA ? staticOffset : (staticOffset + drift);
+    var patternStep = k + offset;
     var idxs = contourIndices(shape, patternStep, A);
     var baseVelocity = clampInt(params.velocity, 1, 127);
     var accentMax = clampInt(params.accent, 0, 40);
@@ -470,7 +470,7 @@
       bpm: bpm, beatsPerBar: beatsPerBar,
       ladder: ladder.slice(), ladderLen: ladder.length,
       nominalA: nominalA, A: A,
-      staticPhase: staticPhase, drift: drift, phase: phase, patternStep: patternStep,
+      staticOffset: staticOffset, drift: drift, offset: offset, patternStep: patternStep,
       idx: primary.idx, ladderIndex: primary.ladderIndex, basePitch: primary.basePitch,
       pitch: primary.pitch, playable: anyPlayable, pitchName: primary.pitchName,
       baseVelocity: baseVelocity, accentApplied: primary.accentApplied, velocity: primary.velocity,
@@ -575,7 +575,7 @@
         if (n !== P.aratemode) { P.aratemode = n; this.resyncVoice('A', now); }
         break;
       case 'ashape': P.ashape = clampInt(v, 0, SHAPE_MAX); break;
-      case 'aphase': P.aphase = clampInt(v, 0, 15); break;
+      case 'aoffset': P.aoffset = clampInt(v, -8, 8); break;
       case 'agate': P.agate = clamp(Number(v), 5, 200); break;
       case 'aoct': P.aoct = clampInt(v, -2, 2); break;
       case 'bon':
@@ -592,7 +592,7 @@
         if (n !== P.bratemode) { P.bratemode = n; this.resyncVoice('B', now); }
         break;
       case 'bshape': P.bshape = clampInt(v, 0, SHAPE_MAX); break;
-      case 'bphase': P.bphase = clampInt(v, 0, 15); break;
+      case 'boffset': P.boffset = clampInt(v, -8, 8); break;
       case 'bgate': P.bgate = clamp(Number(v), 5, 200); break;
       case 'boct': P.boct = clampInt(v, -2, 2); break;
       case 'velocity': P.velocity = clampInt(v, 1, 127); break;
@@ -871,7 +871,7 @@
       aRateMode: RATE_MODE_LABELS[clampInt(P.aratemode, 0, RATE_MODE_MAX)],
       bRateMode: RATE_MODE_LABELS[clampInt(P.bratemode, 0, RATE_MODE_MAX)],
       aShape: SHAPE_LABELS[clampInt(P.ashape, 0, SHAPE_MAX)], bShape: SHAPE_LABELS[clampInt(P.bshape, 0, SHAPE_MAX)],
-      aPhase: P.aphase, bPhase: P.bphase + drift, bPhaseStatic: P.bphase,
+      aOffset: P.aoffset, bOffset: P.boffset + drift, bOffsetStatic: P.boffset,
       aLast: this.lastIdxA, bLast: this.lastIdxB,
       aNote: this.lastNoteA, bNote: this.lastNoteB,
       bpm: Math.round(this.bpm * 10) / 10,

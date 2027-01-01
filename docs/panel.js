@@ -68,10 +68,10 @@
     driftsteps:  { rect: [579, 8, 48, 47], label: 'Drift Steps', accent: 'N', min: 1, max: 8 },
     velocity:    { rect: [642, 8, 48, 47], label: 'Velocity',    accent: 'N', min: 1, max: 127 },
     accent:      { rect: [705, 8, 48, 47], label: 'Accent',      accent: 'N', min: 0, max: 40 },
-    aphase:      { rect: [579, 60, 48, 47], label: 'Phase',  accent: 'A', min: 0, max: 15 },
+    aoffset:     { rect: [579, 60, 48, 47], label: 'Offset', accent: 'A', min: -8, max: 8, bipolar: true },
     agate:       { rect: [642, 60, 48, 47], label: 'Gate',   accent: 'A', min: 5, max: 200 },
     aoct:        { rect: [705, 60, 48, 47], label: 'Octave', accent: 'A', min: -2, max: 2, bipolar: true },
-    bphase:      { rect: [579, 112, 48, 47], label: 'Phase',  accent: 'B', min: 0, max: 15 },
+    boffset:     { rect: [579, 112, 48, 47], label: 'Offset', accent: 'B', min: -8, max: 8, bipolar: true },
     bgate:       { rect: [642, 112, 48, 47], label: 'Gate',   accent: 'B', min: 5, max: 200 },
     boct:        { rect: [705, 112, 48, 47], label: 'Octave', accent: 'B', min: -2, max: 2, bipolar: true }
   };
@@ -190,7 +190,7 @@
     start: 2, target: 6, drift: 0, driftSteps: 1, driftBars: 4, evolveBars: 2,
     octaves: 2, agate: 70, bgate: 55, aoct: 0, boct: 0, velocity: 96, accent: 12,
     aOn: 1, bOn: 1, hold: 0, aRate: '1/8', bRate: '1/16', aRateMode: 'Straight', bRateMode: 'Straight',
-    aShape: 'Up', bShape: 'UpDown', aPhase: 0, bPhase: 0, bPhaseStatic: 0,
+    aShape: 'Up', bShape: 'UpDown', aOffset: 0, bOffset: 0, bOffsetStatic: 0,
     aLast: -1, bLast: -1, aNote: -1, bNote: -1,
     bpm: 120, beatsPerBar: 4,
     view: 'pattern', lad: [], cyc: null, tr: { a: [], b: [] }, pv: { a: [], b: [] }

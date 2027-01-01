@@ -513,7 +513,7 @@
 			},
 			{
 				"box": {
-					"annotation": "Ustawia, co ile taktów głos B przesuwa fazę o wartość Drift Steps: od 0 do 16. Wartość 0 wyłącza dryf fazy, a 1 przesuwa głos B co takt.",
+					"annotation": "Ustawia, co ile taktów głos B przesuwa offset o wartość Drift Steps: od 0 do 16. Wartość 0 wyłącza dryf fazy, a 1 przesuwa głos B co takt.",
 					"annotation_name": "Interwał dryfu fazy",
 					"appearance": 0,
 					"id": "dial-9",
@@ -1070,12 +1070,12 @@
 			},
 			{
 				"box": {
-					"annotation": "Ustawia stałe przesunięcie głosu A w krokach wzorca: od 0 do 15. Wartość 0 zaczyna kontur od pierwszego kroku, a większe wartości przesuwają go w przód.",
-					"annotation_name": "Przesunięcie fazy głosu A",
+					"annotation": "Przesuwa początek wzorca głosu A o wybraną liczbę kroków: od -8 do +8. Wartość 0 zaczyna kontur od pierwszego kroku, wartości dodatnie przesuwają go w przód, a ujemne w tył.",
+					"annotation_name": "Przesunięcie wzorca głosu A",
 					"appearance": 0,
 					"id": "dial-21",
 					"maxclass": "live.dial",
-					"needlemode": 1,
+					"needlemode": 2,
 					"numinlets": 1,
 					"numoutlets": 2,
 					"outlettype": [
@@ -1102,12 +1102,12 @@
 								0
 							],
 							"parameter_initial_enable": 1,
-							"parameter_longname": "A Phase",
+							"parameter_longname": "A Offset",
 							"parameter_modmode": 0,
-							"parameter_mmin": 0.0,
-							"parameter_mmax": 15.0,
+							"parameter_mmin": -8.0,
+							"parameter_mmax": 8.0,
 							"parameter_order": 10,
-							"parameter_shortname": "Phase",
+							"parameter_shortname": "Offset",
 							"parameter_type": 1,
 							"parameter_unitstyle": 0.0
 						},
@@ -1118,7 +1118,7 @@
 							"expression": "themecolor.live_lcd_control_fg"
 						}
 					},
-					"varname": "param_aphase",
+					"varname": "param_aoffset",
 					"dialcolor": [
 						1.0,
 						0.678431,
@@ -1148,7 +1148,7 @@
 						110.0,
 						20.0
 					],
-					"text": "prepend aphase"
+					"text": "prepend aoffset"
 				}
 			},
 			{
@@ -1611,7 +1611,7 @@
 			},
 			{
 				"box": {
-					"annotation": "Wybiera kształt konturu głosu B: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Kształt działa na tej samej drabinie co głos A, ale z własną fazą; Block może grać kilka nut w jednym kroku.",
+					"annotation": "Wybiera kształt konturu głosu B: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Kształt działa na tej samej drabinie co głos A, ale z własnym offsetem; Block może grać kilka nut w jednym kroku.",
 					"annotation_name": "Kształt konturu głosu B",
 					"appearance": 0,
 					"fontname": "Ableton Sans Small",
@@ -1710,12 +1710,12 @@
 			},
 			{
 				"box": {
-					"annotation": "Ustawia początkową fazę głosu B w krokach wzorca: od 0 do 15. Do tej wartości co Drift Bars taktów dodawany jest dryf fazy.",
-					"annotation_name": "Początkowa faza głosu B",
+					"annotation": "Ustawia początkowe przesunięcie wzorca głosu B w krokach: od -8 do +8. Do tej wartości co Drift Bars taktów dodawany jest dryf fazy.",
+					"annotation_name": "Początkowe przesunięcie głosu B",
 					"appearance": 0,
 					"id": "dial-35",
 					"maxclass": "live.dial",
-					"needlemode": 1,
+					"needlemode": 2,
 					"numinlets": 1,
 					"numoutlets": 2,
 					"outlettype": [
@@ -1742,12 +1742,12 @@
 								0
 							],
 							"parameter_initial_enable": 1,
-							"parameter_longname": "B Phase",
+							"parameter_longname": "B Offset",
 							"parameter_modmode": 0,
-							"parameter_mmin": 0.0,
-							"parameter_mmax": 15.0,
+							"parameter_mmin": -8.0,
+							"parameter_mmax": 8.0,
 							"parameter_order": 17,
-							"parameter_shortname": "Phase",
+							"parameter_shortname": "Offset",
 							"parameter_type": 1,
 							"parameter_unitstyle": 0.0
 						},
@@ -1758,7 +1758,7 @@
 							"expression": "themecolor.live_lcd_control_fg_alt"
 						}
 					},
-					"varname": "param_bphase",
+					"varname": "param_boffset",
 					"dialcolor": [
 						0.011765,
 						0.764706,
@@ -1788,7 +1788,7 @@
 						110.0,
 						20.0
 					],
-					"text": "prepend bphase"
+					"text": "prepend boffset"
 				}
 			},
 			{
@@ -2815,7 +2815,7 @@
 			},
 			{
 				"box": {
-					"annotation": "Przełącza panel na przebieg generowanych nut w czasie: historię i podgląd kroków głosów A i B, wysokości i długości nut, aktywne stopnie procesu oraz fazę głosu B.",
+					"annotation": "Przełącza panel na przebieg generowanych nut w czasie: historię i podgląd kroków głosów A i B, wysokości i długości nut, aktywne stopnie procesu oraz offset głosu B wraz z dryfem.",
 					"annotation_name": "Widok przebiegu",
 					"appearance": 0,
 					"fontname": "Ableton Sans Small",

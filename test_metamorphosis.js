@@ -179,8 +179,8 @@ test('scheduler: voice A grows 2 -> 3 -> 4 notes and accents root', () => {
   const { sb, midi, display } = loadEngine();
   setParams(sb, {
     octaves: 2, startnotes: 2, targetnotes: 4, evolvebars: 2, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, ashape: 0, aphase: 0, agate: 50, aoct: 0,
-    bon: 0, brate: 1, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12,
+    aon: 1, arate: 2, ashape: 0, aoffset: 0, agate: 50, aoct: 0,
+    bon: 0, brate: 1, bshape: 0, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 12,
   });
   let fakeNow = 0;
   sb.nowMs = function () { return fakeNow; };
@@ -215,7 +215,7 @@ test('scheduler: voice A grows 2 -> 3 -> 4 notes and accents root', () => {
 });
 test('panic releases notes and clears state', () => {
   const { sb, midi, display } = loadEngine();
-  setParams(sb, { octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, aon: 1, arate: 2, ashape: 0, aphase: 0, agate: 50, bon: 0 });
+  setParams(sb, { octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, aon: 1, arate: 2, ashape: 0, aoffset: 0, agate: 50, bon: 0 });
   let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
   sb.noteOn(60, 100, 0); sb.noteOn(67, 100, 0);
   for (fakeNow = 0; fakeNow < 400; fakeNow += 4) sb.tick();
@@ -230,8 +230,8 @@ test('panic releases notes and clears state', () => {
 // --- 2b. Hold: stock Arpeggiator latch (zapamiętanie, zastępowanie, dodawanie/usuwanie)
 const HOLD_PARAMS = {
   octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, driftbars: 0, driftsteps: 1,
-  aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
-  bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0,
+  aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 50, aoct: 0,
+  bon: 0, brate: 1, bratemode: 0, bshape: 0, boffset: 0, bgate: 50, boct: 0,
   velocity: 96, accent: 0, hold: 0
 };
 function midiOnPitches(midi) {
@@ -444,8 +444,8 @@ function runTicks(sb, from, to) {
 test('stepInfo: pure step evaluation (A/B, contour, process, gate, accent, drift)', () => {
   const { sb } = loadEngine();
   setParams(sb, { octaves: 2, startnotes: 2, targetnotes: 6, evolvebars: 2, driftbars: 4, driftsteps: 1,
-    aon: 1, arate: 2, ashape: 0, aphase: 0, agate: 70, aoct: 0,
-    bon: 1, brate: 1, bshape: 2, bphase: 0, bgate: 55, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, ashape: 0, aoffset: 0, agate: 70, aoct: 0,
+    bon: 1, brate: 1, bshape: 2, boffset: 0, bgate: 55, boct: 0, velocity: 96, accent: 12 });
   let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
   eq(sb.stepInfo('A', 0), null, 'no chord -> null');
   sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0); // ladder [60,64,72,76], Start 2 -> Target 6
@@ -458,18 +458,58 @@ test('stepInfo: pure step evaluation (A/B, contour, process, gate, accent, drift
   // global k continues contour; bar 2 -> A grows to 3, idx = 16 mod 3 = 1 -> 64
   const a16 = sb.stepInfo('A', 16);
   eq([a16.bar, a16.A, a16.idx, a16.pitch], [2, 3, 1, 64]);
-  // voice B: 1/16 UpDown, drift +1 after 4 bars (phase 1 -> step 65, A=4 -> UpDown idx 1)
+  // voice B: 1/16 UpDown, drift +1 after 4 bars (offset 1 -> step 65, A=4 -> UpDown idx 1)
   const b0 = sb.stepInfo('B', 0);
   eq([b0.stepBeats, b0.idx, b0.pitch, b0.A], [0.25, 0, 60, 2]);
   eq([sb.stepInfo('B', 1).idx, sb.stepInfo('B', 2).idx, sb.stepInfo('B', 3).idx], [1, 0, 1]);
   const b64 = sb.stepInfo('B', 64); // beat 16 -> bar 4
-  eq([b64.bar, b64.A, b64.phase, b64.idx], [4, 4, 1, sb.contourIndex(2, 65, 4)]);
+  eq([b64.bar, b64.A, b64.offset, b64.idx], [4, 4, 1, sb.contourIndex(2, 65, 4)]);
+});
+test('offset: range -8..8, negative wrap and native rotation direction', () => {
+  const { sb } = loadEngine();
+  setParams(sb, { octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
+    aon: 1, arate: 2, ashape: 0, aoffset: 0, agate: 50, aoct: 0,
+    bon: 1, brate: 1, bshape: 2, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
+  let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0)); // ladder [60,64,67,72]
+  // setters clamp to -8..8
+  sb.aoffset(99); eq(sb.P.aoffset, 8);
+  sb.aoffset(-99); eq(sb.P.aoffset, -8);
+  sb.boffset(99); eq(sb.P.boffset, 8);
+  sb.boffset(-99); eq(sb.P.boffset, -8);
+  // 0 = contour starts from the first step
+  sb.aoffset(0);
+  eq(sb.stepInfo('A', 0).notes.map(n => n.idx), [0]);
+  eq(sb.stepInfo('A', 0).offset, 0);
+  // +1 starts from the second contour step (like native Offset 1)
+  sb.aoffset(1);
+  eq(sb.stepInfo('A', 0).notes.map(n => n.idx), [1]);
+  eq(sb.stepInfo('A', 0).notes.map(n => n.pitch), [64]);
+  // -1 starts from the last contour step (like native Offset -1)
+  sb.aoffset(-1);
+  eq(sb.stepInfo('A', 0).notes.map(n => n.idx), [3]);
+  eq(sb.stepInfo('A', 0).notes.map(n => n.pitch), [72]);
+  eq(sb.stepInfo('A', 0).staticOffset, -1);
+  // UpDown A=4 period 6: -1 == +5, wraps cyclically
+  sb.ashape(2); sb.aoffset(-1);
+  eq([0, 1, 2, 3, 4, 5].map(k => sb.stepInfo('A', k).idx), [1, 0, 1, 2, 3, 2]);
+  sb.aoffset(5);
+  eq([0, 1, 2, 3, 4, 5].map(k => sb.stepInfo('A', k).idx), [1, 0, 1, 2, 3, 2]);
+  // Block A=4 period 2: -1 == +1 -> upper block first
+  sb.ashape(11); sb.aoffset(-1);
+  eq(sb.stepInfo('A', 0).notes.map(n => n.idx), [2, 3]);
+  // B: effective offset = B Offset + drift; negative base works with drift
+  sb.bshape(0); sb.boffset(-2); sb.driftbars(1); sb.driftsteps(1);
+  const b0 = sb.stepInfo('B', 0); // bar 0 drift 0 -> offset -2 -> idx 2
+  eq([b0.staticOffset, b0.offset, b0.idx], [-2, -2, 2]);
+  const b32 = sb.stepInfo('B', 32); // 1/16 steps, step 32 = bar 2, drift 2 -> offset 0
+  eq([b32.bar, b32.offset, b32.idx], [2, 0, 0]);
 });
 test('Block: stepInfo notes, accents, Pattern trace and preview carry every pitch', () => {
   const { sb, display } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 6, targetnotes: 6, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 0, ashape: 11, aphase: 0, agate: 50, aoct: 0,
-    bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, aratemode: 0, ashape: 11, aoffset: 0, agate: 50, aoct: 0,
+    bon: 0, brate: 1, bratemode: 0, bshape: 0, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
   let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
   [60, 64, 67, 72, 76, 79].forEach(p => sb.noteOn(p, 100, 0));
   const k0 = sb.stepInfo('A', 0);
@@ -493,12 +533,12 @@ test('Block: stepInfo notes, accents, Pattern trace and preview carry every pitc
   eq([st.aLast, st.aNote], [3, 72], 'ladder marker follows the first playable note of the step');
   eq(st.pv.a.slice(0, 5).map(e => [e[0], e[2]]),
     [[2, 60], [2, 64], [3, 72], [3, 76], [3, 79]], 'preview starts with the next full Block cycle');
-  // A=4: low dyad ↔ upper dyad; odd steps/phase hit the upper block
-  sb.ashape(11); sb.targetnotes(4); sb.startnotes(4); sb.aphase(1);
-  const k4 = sb.stepInfo('A', 0); // k+phase = 1 -> odd -> upper [2,3]
+  // A=4: low dyad ↔ upper dyad; odd steps/offset hit the upper block
+  sb.ashape(11); sb.targetnotes(4); sb.startnotes(4); sb.aoffset(1);
+  const k4 = sb.stepInfo('A', 0); // k+offset = 1 -> odd -> upper [2,3]
   eq(k4.notes.map(n => n.idx), [2, 3]);
   eq(k4.notes.map(n => n.pitch), [67, 72]);
-  sb.aphase(0);
+  sb.aoffset(0);
   eq(sb.stepInfo('A', 0).notes.map(n => n.idx), [0, 1]);
   // Block A=3 is the literal opening of Metamorphosis Three / Four: [0,1] ↔ [2]
   sb.ashape(11); sb.startnotes(3); sb.targetnotes(3);
@@ -507,8 +547,8 @@ test('Block: stepInfo notes, accents, Pattern trace and preview carry every pitc
 test('scheduler: Block emits simultaneous dyads/singles and skips only unplayable notes', () => {
   const { sb, midi, display } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 3, targetnotes: 3, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 0, ashape: 11, aphase: 0, agate: 50, aoct: 0,
-    bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, aratemode: 0, ashape: 11, aoffset: 0, agate: 50, aoct: 0,
+    bon: 0, brate: 1, bratemode: 0, bshape: 0, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
   let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
   [60, 64, 67].forEach(p => sb.noteOn(p, 100, 0));
   runTicks(sb, 0, 1950); // 8 steps k=0..7 (1/8 at 120 BPM = 250 ms); k=8 starts at 2025 ms
@@ -524,8 +564,8 @@ test('scheduler: Block emits simultaneous dyads/singles and skips only unplayabl
   // out-of-range notes are skipped individually; an all-unplayable step emits nothing
   const e2 = loadEngine();
   setParams(e2.sb, { octaves: 1, startnotes: 3, targetnotes: 3, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 0, ashape: 11, aphase: 0, agate: 50, aoct: 1,
-    bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, aratemode: 0, ashape: 11, aoffset: 0, agate: 50, aoct: 1,
+    bon: 0, brate: 1, bratemode: 0, bshape: 0, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
   let now2 = 0; e2.sb.nowMs = function () { return now2; };
   [110, 115, 118].forEach(p => e2.sb.noteOn(p, 100, 0));
   const s0 = e2.sb.stepInfo('A', 0);
@@ -542,8 +582,8 @@ test('scheduler: Block emits simultaneous dyads/singles and skips only unplayabl
 test('Pattern state: trace = actually fired steps, trimmed to the window; preview = upcoming steps', () => {
   const { sb, midi, display } = loadEngine();
   setParams(sb, { octaves: 2, startnotes: 2, targetnotes: 6, evolvebars: 2, driftbars: 2, driftsteps: 1,
-    aon: 1, arate: 2, ashape: 0, aphase: 0, agate: 70, aoct: 0,
-    bon: 1, brate: 2, bshape: 2, bphase: 0, bgate: 55, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, ashape: 0, aoffset: 0, agate: 70, aoct: 0,
+    bon: 1, brate: 2, bshape: 2, boffset: 0, bgate: 55, boct: 0, velocity: 96, accent: 12 });
   sb.nowMs = function () { return 0; };
   [53, 57, 60, 65, 69, 72].forEach(p => sb.noteOn(p, 100, 0));
   runTicks(sb, 0, 20000); // 10 bars at 120 BPM (4/4)
@@ -588,8 +628,8 @@ test('Pattern state: trace = actually fired steps, trimmed to the window; previe
 test('rate change mid-run to slower realigns voice B: keeps playing and Pattern trace/preview stay visible', () => {
   const { sb, midi, display } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
-    bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 50, aoct: 0,
+    bon: 1, brate: 1, bratemode: 0, bshape: 2, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
   let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
   [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
   runTicks(sb, 0, 3000);
@@ -611,8 +651,8 @@ test('rate change mid-run to slower realigns voice B: keeps playing and Pattern 
 test('rate/mode changes re-anchor only the changed voice; same-value and faster changes are safe', () => {
   const { sb, display } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
-    bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 50, aoct: 0,
+    bon: 1, brate: 1, bratemode: 0, bshape: 2, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
   let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
   [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
   runTicks(sb, 0, 3000);
@@ -636,7 +676,7 @@ test('Pattern state: panic clears trace/preview; voice off hides its steps; para
   const { sb, display } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1,
     aon: 0, arate: 2, ashape: 0, agate: 70,
-    bon: 1, brate: 1, bshape: 2, bphase: 0, bgate: 55, velocity: 96, accent: 12 });
+    bon: 1, brate: 1, bshape: 2, boffset: 0, bgate: 55, velocity: 96, accent: 12 });
   sb.nowMs = function () { return 0; };
   sb.noteOn(60, 100, 0); sb.noteOn(67, 100, 0); // ladder [60,67]
   runTicks(sb, 0, 800);
@@ -658,8 +698,8 @@ test('Pattern state: panic clears trace/preview; voice off hides its steps; para
 test('Pattern idle preview: deterministic 1 bar from held chord when not running', () => {
   const { sb, display } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, ashape: 0, aphase: 0, agate: 70, aoct: 0,
-    bon: 1, brate: 1, bshape: 2, bphase: 0, bgate: 55, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, ashape: 0, aoffset: 0, agate: 70, aoct: 0,
+    bon: 1, brate: 1, bshape: 2, boffset: 0, bgate: 55, boct: 0, velocity: 96, accent: 12 });
   sb.held[60] = true; sb.held[64] = true;
   sb.ashape(0); // setter marks preview dirty and forces state while still not running
   const st = lastState(display);
@@ -673,8 +713,8 @@ test('Pattern idle preview: deterministic 1 bar from held chord when not running
 test('Pattern idle preview: Triplet and Dotted rates shorten/extend steps and Gate', () => {
   const { sb, display } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 1, targetnotes: 1, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 2, aratemode: 1, ashape: 0, aphase: 0, agate: 100, aoct: 0,
-    bon: 1, brate: 2, bratemode: 2, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, aratemode: 1, ashape: 0, aoffset: 0, agate: 100, aoct: 0,
+    bon: 1, brate: 2, bratemode: 2, bshape: 0, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
   sb.held[60] = true; sb.held[64] = true;
   sb.ashape(0);
   const st = lastState(display);
@@ -689,8 +729,8 @@ test('Pattern idle preview: Triplet and Dotted rates shorten/extend steps and Ga
 test('scheduler: Triplet A + Dotted B run independently with exact effective step lengths', () => {
   const { sb, midi } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 1, targetnotes: 1, evolvebars: 1, driftbars: 0, driftsteps: 1,
-    aon: 1, arate: 1, aratemode: 1, ashape: 0, aphase: 0, agate: 100, aoct: 0,   // 1/16T = 1/6 beat = 83.33 ms
-    bon: 1, brate: 2, bratemode: 2, bshape: 0, bphase: 0, bgate: 100, boct: 1,   // 1/8.  = 3/4 beat = 375 ms
+    aon: 1, arate: 1, aratemode: 1, ashape: 0, aoffset: 0, agate: 100, aoct: 0,   // 1/16T = 1/6 beat = 83.33 ms
+    bon: 1, brate: 2, bratemode: 2, bshape: 0, boffset: 0, bgate: 100, boct: 1,   // 1/8.  = 3/4 beat = 375 ms
     velocity: 96, accent: 0 });
   let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
   sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
@@ -789,8 +829,8 @@ test('contourPeriod: matches contourIndices periodicity for all shapes and A', (
 test('state carries cyc and recalculates on param/voice/chord changes', () => {
   const { sb, display } = loadEngine();
   setParams(sb, { octaves: 2, startnotes: 2, targetnotes: 6, evolvebars: 2, driftbars: 2, driftsteps: 1,
-    aon: 1, arate: 2, ashape: 0, aphase: 0, agate: 70, aoct: 0,
-    bon: 1, brate: 2, bshape: 2, bphase: 0, bgate: 55, boct: 0, velocity: 96, accent: 12 });
+    aon: 1, arate: 2, ashape: 0, aoffset: 0, agate: 70, aoct: 0,
+    bon: 1, brate: 2, bshape: 2, boffset: 0, bgate: 55, boct: 0, velocity: 96, accent: 12 });
   sb.nowMs = function () { return 0; };
   [53, 57, 60, 65, 69, 72].forEach(p => sb.noteOn(p, 100, 0));
   let st = lastState(display);
@@ -821,8 +861,8 @@ test('sequenceCycle: random configs match brute-force minimality', () => {
     const P = {
       octaves: int(1, 3), startnotes: int(1, 8), targetnotes: int(1, 8), evolvebars: int(1, 3),
       driftbars: int(0, 3), driftsteps: int(1, 4),
-      aon: rnd() < 0.8 ? 1 : 0, arate: int(0, 2), aratemode: int(0, 2), ashape: int(0, 11), aphase: int(0, 5),
-      bon: rnd() < 0.8 ? 1 : 0, brate: int(0, 2), bratemode: int(0, 2), bshape: int(0, 11), bphase: int(0, 5)
+      aon: rnd() < 0.8 ? 1 : 0, arate: int(0, 2), aratemode: int(0, 2), ashape: int(0, 11), aoffset: int(-8, 8),
+      bon: rnd() < 0.8 ? 1 : 0, brate: int(0, 2), bratemode: int(0, 2), bshape: int(0, 11), boffset: int(-8, 8)
     };
     if (!P.aon && !P.bon) continue;
     const chord = [int(55, 60), int(62, 67), int(68, 72)];
@@ -854,8 +894,8 @@ test('sequenceCycle: random configs match brute-force minimality', () => {
         const b2 = Math.floor(((k + n) * r) / bpb + 1e-9);
         assert.strictEqual(Math.min(chordK, sb.activeCountAtBar(b1)), Math.min(chordK, sb.activeCountAtBar(b2)),
           'effective active count must repeat');
-        const ph1 = voice === 'A' ? P.aphase : P.bphase + sb.driftAtBar(b1);
-        const ph2 = voice === 'A' ? P.aphase : P.bphase + sb.driftAtBar(b2);
+        const ph1 = voice === 'A' ? P.aoffset : P.boffset + sb.driftAtBar(b1);
+        const ph2 = voice === 'A' ? P.aoffset : P.boffset + sb.driftAtBar(b2);
         assert.deepStrictEqual(sb.contourIndices(shape, k + ph1, A), sb.contourIndices(shape, k + n + ph2, A),
           `contour not periodic at k=${k}, voice ${voice}`);
       }
@@ -869,8 +909,8 @@ test('sequenceCycle: random configs match brute-force minimality', () => {
 // --- 4. live tempo tracking (LiveAPI observer + phase-preserving reschedule)
 const TEMPO_PARAMS = {
   octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1, driftbars: 0, driftsteps: 1,
-  aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
-  bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12
+  aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 50, aoct: 0,
+  bon: 0, brate: 1, bratemode: 0, bshape: 0, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 12
 };
 function hookNoteOnTimes(sb, getNow) {
   const times = [];
@@ -1072,8 +1112,8 @@ test('live tempo: beat state has 3-decimal precision (no 0.01-beat freezes)', ()
 function sendBytes(sb, bytes) { for (const b of bytes) sb.processByte(b); }
 const MPE_PARAMS = {
   octaves: 1, startnotes: 1, targetnotes: 1, evolvebars: 1, driftbars: 0, driftsteps: 1,
-  aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
-  bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 0,
+  aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 50, aoct: 0,
+  bon: 0, brate: 1, bratemode: 0, bshape: 0, boffset: 0, bgate: 50, boct: 0, velocity: 96, accent: 0,
 };
 
 test('MPE parser: per-channel pressure, 14-bit bend, CC74 slide, poly AT and running status', () => {

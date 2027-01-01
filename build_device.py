@@ -80,7 +80,7 @@ ANNOTATIONS = {
     ),
     "driftbars": (
         "Interwał dryfu fazy",
-        "Ustawia, co ile taktów głos B przesuwa fazę o wartość Drift Steps: od 0 do 16. Wartość 0 wyłącza dryf fazy, a 1 przesuwa głos B co takt.",
+        "Ustawia, co ile taktów głos B przesuwa offset o wartość Drift Steps: od 0 do 16. Wartość 0 wyłącza dryf fazy, a 1 przesuwa głos B co takt.",
     ),
     "driftsteps": (
         "Krok dryfu fazy",
@@ -102,9 +102,9 @@ ANNOTATIONS = {
         "Kształt konturu głosu A",
         "Wybiera kształt konturu głosu A: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Trill, Wave, Rock, Pedal i Fifth skupiają się na wybranych stopniach, a Block gra naprzemiennie dolną parę i górny blok (do 3 nut).",
     ),
-    "aphase": (
-        "Przesunięcie fazy głosu A",
-        "Ustawia stałe przesunięcie głosu A w krokach wzorca: od 0 do 15. Wartość 0 zaczyna kontur od pierwszego kroku, a większe wartości przesuwają go w przód.",
+    "aoffset": (
+        "Przesunięcie wzorca głosu A",
+        "Przesuwa początek wzorca głosu A o wybraną liczbę kroków: od -8 do +8. Wartość 0 zaczyna kontur od pierwszego kroku, wartości dodatnie przesuwają go w przód, a ujemne w tył.",
     ),
     "agate": (
         "Długość nut głosu A",
@@ -128,11 +128,11 @@ ANNOTATIONS = {
     ),
     "bshape": (
         "Kształt konturu głosu B",
-        "Wybiera kształt konturu głosu B: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Kształt działa na tej samej drabinie co głos A, ale z własną fazą; Block może grać kilka nut w jednym kroku.",
+        "Wybiera kształt konturu głosu B: Up, Down, UpDown, DownUp, OutIn, InOut, Trill, Wave, Rock, Pedal, Fifth lub Block. Kształt działa na tej samej drabinie co głos A, ale z własnym offsetem; Block może grać kilka nut w jednym kroku.",
     ),
-    "bphase": (
-        "Początkowa faza głosu B",
-        "Ustawia początkową fazę głosu B w krokach wzorca: od 0 do 15. Do tej wartości co Drift Bars taktów dodawany jest dryf fazy.",
+    "boffset": (
+        "Początkowe przesunięcie głosu B",
+        "Ustawia początkowe przesunięcie wzorca głosu B w krokach: od -8 do +8. Do tej wartości co Drift Bars taktów dodawany jest dryf fazy.",
     ),
     "bgate": (
         "Długość nut głosu B",
@@ -164,7 +164,7 @@ VIEW_ANNOTATIONS = {
     ),
     "viewpattern": (
         "Widok przebiegu",
-        "Przełącza panel na przebieg generowanych nut w czasie: historię i podgląd kroków głosów A i B, wysokości i długości nut, aktywne stopnie procesu oraz fazę głosu B.",
+        "Przełącza panel na przebieg generowanych nut w czasie: historię i podgląd kroków głosów A i B, wysokości i długości nut, aktywne stopnie procesu oraz offset głosu B wraz z dryfem.",
     ),
 }
 
@@ -191,7 +191,7 @@ def dial_rect(x, y, w=48.0):
 DIAL_SPECS = [
     # key, jsname, longname, shortname, min, max, init, rect, accent, unitstyle
     # Top row: five Process dials 50 px with 15 px gaps (248..558), then
-    # Drift Steps / Velocity / Accent 48 px in the Phase / Gate / Octave columns
+    # Drift Steps / Velocity / Accent 48 px in the Offset / Gate / Octave columns
     # (579, 642, 705), with 15 px gaps inside that trio and a 21 px gap before it.
     ("octaves", "octaves", "Octaves", "Octaves", 1, 3, 2, dial_rect(248, ROW_Y[0], 50), "N", 0),
     ("startnotes", "startnotes", "Start Notes", "Start", 1, 12, 2, dial_rect(313, ROW_Y[0], 50), "N", 0),
@@ -202,10 +202,10 @@ DIAL_SPECS = [
     # Visible short names omit the voice prefix: the A/B toggle label already
     # provides the row context. Long names keep A/B for unique automation/LOM identity.
     # Voice row dials: 579, 642, 705 (48 px wide, 15 px gaps).
-    ("aphase", "aphase", "A Phase", "Phase", 0, 15, 0, dial_rect(579, ROW_Y[1]), "A", 0),
+    ("aoffset", "aoffset", "A Offset", "Offset", -8, 8, 0, dial_rect(579, ROW_Y[1]), "A", 0),
     ("agate", "agate", "A Gate", "Gate", 5, 200, 70, dial_rect(642, ROW_Y[1]), "A", 5),
     ("aoct", "aoct", "A Octave", "Octave", -2, 2, 0, dial_rect(705, ROW_Y[1]), "A", 0),
-    ("bphase", "bphase", "B Phase", "Phase", 0, 15, 0, dial_rect(579, ROW_Y[2]), "B", 0),
+    ("boffset", "boffset", "B Offset", "Offset", -8, 8, 0, dial_rect(579, ROW_Y[2]), "B", 0),
     ("bgate", "bgate", "B Gate", "Gate", 5, 200, 55, dial_rect(642, ROW_Y[2]), "B", 5),
     ("boct", "boct", "B Octave", "Octave", -2, 2, 0, dial_rect(705, ROW_Y[2]), "B", 0),
     ("velocity", "velocity", "Velocity", "Velocity", 1, 127, 96, dial_rect(642, ROW_Y[0]), "N", 0),
@@ -838,8 +838,8 @@ def pack_amxd(patcher: dict) -> bytes:
 CONTROL_CLASSES = ("live.dial", "live.menu", "live.toggle", "live.tab", "live.text")
 EXPECTED_SHORTNAMES = [
     "Octaves", "Start", "Target", "Evolve", "Drift Bars", "Drift Steps",
-    "A On", "A Rate", "A Rate Mode", "A Shape", "Phase", "Gate", "Octave",
-    "B On", "B Rate", "B Rate Mode", "B Shape", "Phase", "Gate", "Octave",
+    "A On", "A Rate", "A Rate Mode", "A Shape", "Offset", "Gate", "Octave",
+    "B On", "B Rate", "B Rate Mode", "B Shape", "Offset", "Gate", "Octave",
     "Velocity", "Accent", "Hold",
 ]
 PL_CHARS = set("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ")
@@ -931,7 +931,7 @@ def validate(patcher: dict) -> None:
         shortnames.append(vo["parameter_shortname"])
         longnames.append(vo["parameter_longname"])
         # Long names stay unique (A/B prefixes) while visible short names may repeat
-        # across rows (Phase/Gate/Octave in Voice A and Voice B).
+        # across rows (Offset/Gate/Octave in Voice A and Voice B).
         controls_by_short[vo["parameter_longname"]] = b
         assert 0 < len(vo["parameter_longname"]) <= 64 and ": " not in vo["parameter_longname"], f"longname on {label}"
         assert vo["parameter_longname"] != body, f"longname duplicates Info View body on {label}"
@@ -995,9 +995,19 @@ def validate(patcher: dict) -> None:
         gate = controls_by_short[prefix + " Gate"]
         assert gate["saved_attribute_attributes"]["valueof"]["parameter_unitstyle"] == 5.0, \
             f"{prefix} Gate must use % unitstyle"
-    for name in ("A Phase", "B Phase", "A Octave", "B Octave", "Velocity", "Accent",
+    for name in ("A Offset", "B Offset", "A Octave", "B Octave", "Velocity", "Accent",
                  "Octaves", "Start Notes", "Target Notes", "Evolve Bars", "Drift Bars", "Drift Steps"):
         assert controls_by_short[name]["saved_attribute_attributes"]["valueof"]["parameter_unitstyle"] == 0.0
+
+    # Offset: native-Arpeggiator-style pattern rotation, bipolar -8..8, default 0.
+    for prefix in ("A", "B"):
+        off_box = controls_by_short[prefix + " Offset"]
+        off_vo = off_box["saved_attribute_attributes"]["valueof"]
+        assert off_box["maxclass"] == "live.dial", f"{prefix} Offset must be a live.dial"
+        assert off_vo["parameter_mmin"] == -8.0 and off_vo["parameter_mmax"] == 8.0, \
+            f"{prefix} Offset range must be -8..8"
+        assert off_vo["parameter_initial"] == [0], f"{prefix} Offset default must be 0"
+        assert off_box.get("needlemode") == 2, f"{prefix} Offset must use bipolar needle"
 
     # Color code: Process/Output neutral grey; voices A/B dynamic theme accents.
     neutral_keys = {"Octaves", "Start Notes", "Target Notes", "Evolve Bars", "Drift Bars", "Drift Steps",
@@ -1011,7 +1021,7 @@ def validate(patcher: dict) -> None:
         assert not bad, f"neutral control {name} has unexpected color overrides: {bad}"
     for prefix, token in (("A", "live_lcd_control_fg"), ("B", "live_lcd_control_fg_alt")):
         for short, key in ((prefix + " On", "bgoncolor"), (prefix + " Rate", "tricolor"),
-                           (prefix + " Shape", "tricolor"), (prefix + " Phase", "dialcolor"),
+                           (prefix + " Shape", "tricolor"), (prefix + " Offset", "dialcolor"),
                            (prefix + " Gate", "dialcolor"), (prefix + " Octave", "dialcolor")):
             assert _theme_expr(controls_by_short[short], key) == "themecolor." + token, short
     for short, token in (("A Rate Mode", "live_lcd_control_fg"), ("B Rate Mode", "live_lcd_control_fg_alt")):
@@ -1054,7 +1064,7 @@ def validate(patcher: dict) -> None:
 
     # Top row + shared grid: five 50 px Process dials keep 15 px gaps (248..558);
     # the three right-hand Output dials are 48 px and exactly aligned with the
-    # Phase / Gate / Octave columns, with 15 px gaps inside that trio and a
+    # Offset / Gate / Octave columns, with 15 px gaps inside that trio and a
     # wider 21 px alignment gap ahead of it.
     by_var = {b.get("varname"): b for b in boxes if b.get("varname")}
     top_vars = ["param_octaves", "param_startnotes", "param_targetnotes", "param_evolvebars",
@@ -1076,11 +1086,11 @@ def validate(patcher: dict) -> None:
     assert top_right[0][0] - (top_left[-1][0] + top_left[-1][2]) == 21.0, \
         "expected a 21 px alignment gap before Drift Steps"
     for prefix, tag in (("A", "a"), ("B", "b")):
-        voice_cols = [by_var[f"param_{tag}{suffix}"]["presentation_rect"] for suffix in ("phase", "gate", "oct")]
+        voice_cols = [by_var[f"param_{tag}{suffix}"]["presentation_rect"] for suffix in ("offset", "gate", "oct")]
         for top_r, voice_r, top_name in zip(top_right, voice_cols,
                                             ("Drift Steps", "Velocity", "Accent")):
             assert top_r[0] == voice_r[0] and top_r[2] == voice_r[2], \
-                f"{top_name} must align with the {prefix} Phase/Gate/Octave columns"
+                f"{top_name} must align with the {prefix} Offset/Gate/Octave columns"
     for prefix, tag, row in (("A", "a", ROW_Y[1]), ("B", "b", ROW_Y[2])):
         order = [
             ("cap_%s_on" % tag, "label"),
@@ -1088,7 +1098,7 @@ def validate(patcher: dict) -> None:
             ("param_%srate" % tag, "control"),
             ("param_%sratemode" % tag, "control"),
             ("param_%sshape" % tag, "control"),
-            ("param_%sphase" % tag, "control"),
+            ("param_%soffset" % tag, "control"),
             ("param_%sgate" % tag, "control"),
             ("param_%soct" % tag, "control"),
         ]

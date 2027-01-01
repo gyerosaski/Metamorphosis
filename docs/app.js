@@ -30,10 +30,10 @@
   var PARAM_VIEW = {
     octaves: 'process', startnotes: 'process', targetnotes: 'process', evolvebars: 'process',
     driftbars: 'drift', driftsteps: 'drift', velocity: 'output', accent: 'output',
-    aon: 'voiceA', arate: 'voiceA', aratemode: 'voiceA', ashape: 'voiceA', aphase: 'voiceA', agate: 'voiceA', aoct: 'voiceA',
-    bon: 'voiceB', brate: 'voiceB', bratemode: 'voiceB', bshape: 'voiceB', bphase: 'voiceB', bgate: 'voiceB', boct: 'voiceB'
+    aon: 'voiceA', arate: 'voiceA', aratemode: 'voiceA', ashape: 'voiceA', aoffset: 'voiceA', agate: 'voiceA', aoct: 'voiceA',
+    bon: 'voiceB', brate: 'voiceB', bratemode: 'voiceB', bshape: 'voiceB', boffset: 'voiceB', bgate: 'voiceB', boct: 'voiceB'
   };
-  var VISIBLE_LABEL = { startnotes: 'Start', targetnotes: 'Target', evolvebars: 'Evolve', aphase: 'Phase', bphase: 'Phase', agate: 'Gate', bgate: 'Gate', aoct: 'Octave', boct: 'Octave' };
+  var VISIBLE_LABEL = { startnotes: 'Start', targetnotes: 'Target', evolvebars: 'Evolve', aoffset: 'Offset', boffset: 'Offset', agate: 'Gate', bgate: 'Gate', aoct: 'Octave', boct: 'Octave' };
   var SHAPE_NAMES_PL = {
     Up: 'rosnąco', Down: 'malejąco', UpDown: 'tam i z powrotem', DownUp: 'od góry w dół i w górę',
     OutIn: 'od zewnątrz do środka', InOut: 'od środka na zewnątrz', Trill: 'tryl na środkowej parze',

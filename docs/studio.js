@@ -873,7 +873,7 @@
     this.tooltip.show({
       kicker: 'Głos ' + e.voice + ' · ' + e.shapeLabel + ' · ' + e.rateLabel,
       title: M.midiName(e.pitch) + ' · ' + beatBarText(e.xBeat, this.bpb),
-      body: 'Stopień drabiny ' + e.ladderIndex + ' (indeks ' + e.idx + ') · krok k = ' + e.k + ' · aktywne A = ' + e.A + ' · faza ' + e.phase + ' · Gate ' + Math.round(e.durationBeats * 1000) / 1000 + ' b · velocity ' + e.velocity + '.',
+      body: 'Stopień drabiny ' + e.ladderIndex + ' (indeks ' + e.idx + ') · krok k = ' + e.k + ' · aktywne A = ' + e.A + ' · offset ' + e.offset + ' · Gate ' + Math.round(e.durationBeats * 1000) / 1000 + ' b · velocity ' + e.velocity + '.',
       hint: 'Kliknij, aby przypiąć szczegóły pod rolką.'
     }, g);
   };
@@ -886,7 +886,7 @@
     if (!this.readoutHost) return;
     var it = this._selectedOutItem();
     if (!it) {
-      this.readoutHost.innerHTML = '<span class="readout-hint">Kliknij nutę w dolnym rollu, aby zobaczyć, skąd pochodzi: głos, stopień drabiny, krok, fazę i velocity.</span>';
+      this.readoutHost.innerHTML = '<span class="readout-hint">Kliknij nutę w dolnym rollu, aby zobaczyć, skąd pochodzi: głos, stopień drabiny, krok, offset i velocity.</span>';
       this.readoutHost.classList.remove('has-note');
       return;
     }
@@ -899,7 +899,7 @@
       '<span>Shape <b>' + e.shapeLabel + '</b></span>' +
       '<span>Rate <b>' + e.rateLabel + '</b></span>' +
       '<span>stopień <b>' + e.ladderIndex + '</b> z ' + e.ladderLen + ' (aktywne ' + e.A + ')</span>' +
-      '<span>k = <b>' + e.k + '</b> · faza <b>' + e.phase + '</b>' + (e.drift ? ' (dryf +' + e.drift + ')' : '') + '</span>' +
+      '<span>k = <b>' + e.k + '</b> · offset <b>' + e.offset + '</b>' + (e.drift ? ' (dryf +' + e.drift + ')' : '') + '</span>' +
       '<span>vel <b>' + e.velocity + '</b>' + (e.accent ? ' (akcent)</span>' : '</span>') +
       '<span>Gate <b>' + fmtBeat(e.durationBeats) + '</b> b</span>' +
       '<button type="button" class="readout-x" data-act="clear-readout" aria-label="Odznacz nutę">×</button>';
@@ -1077,7 +1077,7 @@
       aRate: M.rateLabel(p.arate, p.aratemode), bRate: M.rateLabel(p.brate, p.bratemode),
       aRateMode: M.RATE_MODE_LABELS[p.aratemode], bRateMode: M.RATE_MODE_LABELS[p.bratemode],
       aShape: M.SHAPE_LABELS[p.ashape], bShape: M.SHAPE_LABELS[p.bshape],
-      aPhase: p.aphase, bPhase: p.bphase, bPhaseStatic: p.bphase,
+      aOffset: p.aoffset, bOffset: p.boffset, bOffsetStatic: p.boffset,
       aLast: -1, bLast: -1, aNote: -1, bNote: -1,
       bpm: Math.round(this.bpm * 10) / 10, beatsPerBar: bpb,
       lad: [], cyc: null, tr: { a: [], b: [] }, pv: { a: [], b: [] }
@@ -1088,7 +1088,7 @@
       var lad = st.ladder || M.buildLadder(chord, p.octaves);
       S.running = 1; S.bar = st.bar; S.beat = st.beat; S.k = st.k; S.effA = st.effA; S.nomA = st.nomA;
       S.drift = st.drift; S.aLast = st.aLast; S.bLast = st.bLast; S.lad = lad;
-      S.bPhase = st.bPhase; S.bPhaseStatic = st.bPhaseStatic;
+      S.bOffset = st.bOffset; S.bOffsetStatic = st.bOffsetStatic;
       S.cyc = M.sequenceCycle(p, st.k, bpb);
       var evs = this.runner.events;
       var winA = [], winB = [];

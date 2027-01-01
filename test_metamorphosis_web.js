@@ -464,6 +464,16 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   assert.strictEqual(P.formatLiveValue('bshape', 11), 'Block');
   assert.strictEqual(P.formatLiveValue('velocity', 96), '96');
   assert.strictEqual(P.formatLiveValue('octaves', 2), '2');
+  // Offset (dawniej Phase): etykieta Offset, zakres -8..8, wskazówka bipolar (jak w Live).
+  for (const key of ['aoffset', 'boffset']) {
+    assert.strictEqual(P.DIAL_DEFS[key].label, 'Offset');
+    assert.strictEqual(P.DIAL_DEFS[key].min, -8);
+    assert.strictEqual(P.DIAL_DEFS[key].max, 8);
+    assert.strictEqual(P.DIAL_DEFS[key].bipolar, true);
+  }
+  assert.strictEqual(P.formatLiveValue('aoffset', -8), '-8');
+  assert.strictEqual(P.formatLiveValue('aoffset', 0), '0');
+  assert.strictEqual(P.formatLiveValue('boffset', 8), '8');
 });
 
 test('panel.js: LCD Pattern rysuje okno 1 taktu, Ladder puste komunikaty', () => {
