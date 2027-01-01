@@ -24,13 +24,17 @@ var P = {
 };
 
 var TICK_MS = 4;
+var DISPLAY_MS = 40;       // stalowy rytm odswiezania Pattern (niezalezny od krokow/tempa)
 var START_DELAY_MS = 25;   // czas na zlozenie akordu (wszystkie note-on z jednego ticku)
 var GRACE_MS = 220;        // tolerancja na krotka przerwe miedzy akordami
 var LATE_SKIP_MS = 20;     // pomijanie zaleglych krokow (bez bursts)
 
 var held = {};
 var running = false;
-var startMs = 0;
+// Zegar muzyczny: beat(now) = clockBeat + (now - clockMs) * bpm / 60000.
+// Zmiana tempa tylko przesuwa punkty zaczepienia (clockMs, clockBeat), wiec beat jest ciagly.
+var clockMs = 0, clockBeat = 0;
+var lastBeatSent = 0;
 var nextA = 0, nextB = 0;
 var active = [];
 var emptySince = -1;
@@ -56,6 +60,13 @@ var midiStatus = 0;
 var midiData = [];
 
 function nowMs() { return (new Date()).getTime(); }
+function beatAt(now) {
+  return clockBeat + (now - clockMs) * bpm / 60000.0;
+}
+// Czas, w ktorym beat = 0 przy biezacym tempie.
+function beatZeroMs() {
+  return clockMs - clockBeat * 60000.0 / bpm;
+}
 function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 function clampInt(v, lo, hi) { v = Math.round(Number(v)); if (isNaN(v)) v = lo; return clamp(v, lo, hi); }
 function num1(v) {
@@ -69,7 +80,10 @@ function readSong() {
   try {
     var api = new LiveAPI("live_set");
     var t = num1(api.get("tempo"));
-    if (t >= 20 && t <= 999) bpm = t;
+    if (t >= 20 && t <= 999) {
+      if (running) applyTempo(t, nowMs());
+      else bpm = t;
+    }
     var num = num1(api.get("signature_numerator"));
     var den = num1(api.get("signature_denominator"));
     if (num > 0 && den > 0) beatsPerBar = num * 4.0 / den;
@@ -98,15 +112,17 @@ function onTempoProp(args) {
   applyTempo(num1(raw), nowMs());
 }
 
-// Zmiana tempa: zachowaj ciaglosc fazy (beat w chwili zmiany pozostaje ten sam),
-// dzieki czemu due = startMs + k * stepMs nie pomija ani nie powtarza krokow.
+// Zmiana tempa: zachowaj ciaglosc fazy (beat w chwili zmiany pozostaje ten sam).
+// W oknie startowym (przed clockMs) zmieniamy tylko bpm, zeby stale 25 ms startu zostalo.
+// Callback nie wysyla stanu w trakcie gry: Pattern odswieza sie w stalym rytmie z tick().
 function applyTempo(t, now) {
   if (!(t >= 20 && t <= 999)) return;
   if (Math.abs(t - bpm) < 1e-6) return;
   var oldBpm = bpm;
-  if (running && now > startMs) {
-    var beat = (now - startMs) * oldBpm / 60000.0;
-    startMs = now - beat * 60000.0 / t;
+  if (running && now >= clockMs) {
+    var beat = beatAt(now);
+    clockMs = now;
+    clockBeat = beat;
     // Pozostaly czas brzmienia nut skaluje sie z dlugoscia kroku (Gate %).
     var ratio = oldBpm / t;
     for (var i = 0; i < active.length; i++) {
@@ -115,7 +131,7 @@ function applyTempo(t, now) {
     }
   }
   bpm = t;
-  sendDisplay(true);
+  if (!running) sendDisplay(true);
 }
 
 // ------------------------------------------------------------------ param setters
@@ -221,7 +237,9 @@ function noteOff(pitch) {
 function startProcess(now) {
   readSong();
   running = true;
-  startMs = now + START_DELAY_MS;
+  clockMs = now + START_DELAY_MS;
+  clockBeat = 0;
+  lastBeatSent = 0;
   nextA = 0;
   nextB = 0;
   emptySince = -1;
@@ -235,6 +253,7 @@ function startProcess(now) {
 function stopFromIdle() {
   releaseAll();
   running = false;
+  lastBeatSent = 0;
   emptySince = -1;
   lastIdxA = -1; lastIdxB = -1; lastNoteA = -1; lastNoteB = -1;
   resetTrace();
@@ -244,9 +263,11 @@ function stopFromIdle() {
 function panic() {
   releaseAll();
   running = false;
+  lastBeatSent = 0;
   held = {};
   emptySince = -1;
   nextA = 0; nextB = 0;
+  clockMs = 0; clockBeat = 0;
   lastIdxA = -1; lastIdxB = -1; lastNoteA = -1; lastNoteB = -1;
   midiStatus = 0; midiData = [];
   resetTrace();
@@ -596,17 +617,18 @@ function tick() {
     if (heldCount() > 0) emptySince = -1;
     else if (emptySince >= 0 && (now - emptySince) > GRACE_MS) { stopFromIdle(); return; }
 
-    if (now >= startMs) {
+    if (now >= clockMs) {
+      var zero = beatZeroMs();
       var sA = stepMs(P.arate, P.aratemode);
       var sB = stepMs(P.brate, P.bratemode);
       // pomin zalegle kroki (np. po zmianie rate lub wlaczeniu glosu w trakcie)
-      if (P.aon) { while (startMs + nextA * sA < now - LATE_SKIP_MS) { nextA++; previewDirty = true; } }
-      if (P.bon) { while (startMs + nextB * sB < now - LATE_SKIP_MS) { nextB++; previewDirty = true; } }
+      if (P.aon) { while (zero + nextA * sA < now - LATE_SKIP_MS) { nextA++; previewDirty = true; } }
+      if (P.bon) { while (zero + nextB * sB < now - LATE_SKIP_MS) { nextB++; previewDirty = true; } }
 
       var guard = 0;
       while (running && guard++ < 64) {
-        var dueA = P.aon ? startMs + nextA * sA : Infinity;
-        var dueB = P.bon ? startMs + nextB * sB : Infinity;
+        var dueA = P.aon ? zero + nextA * sA : Infinity;
+        var dueB = P.bon ? zero + nextB * sB : Infinity;
         var due = Math.min(dueA, dueB);
         if (due > now + 0.5) break;
         if (dueA <= dueB) {
@@ -631,9 +653,9 @@ function tick() {
     }
     active = keep;
   }
-  // odswiezanie displayu (bar / aktywna liczba nut / playhead)
-  var dispEvery = running ? 40 : 120;
-  if (now - lastDisplayMs > dispEvery) sendDisplay(false);
+  // odswiezanie displayu w stalym rytmie (bar / aktywna liczba nut / playhead)
+  var dispEvery = running ? DISPLAY_MS : 120;
+  if (now - lastDisplayMs >= dispEvery) sendDisplay(false);
 }
 
 function fireStep(voice, k, now) {
@@ -654,7 +676,6 @@ function fireStep(voice, k, now) {
     var note = info.notes[n];
     if (note.playable) hammer(voice, note.pitch, note.velocity, now, now + info.durationMs);
   }
-  sendDisplay(true);
 }
 
 function hammer(voice, pitch, vel, onMs, offMs) {
@@ -696,7 +717,12 @@ function sendRaw(bytes) {
 // ------------------------------------------------------------------ display state
 function sendDisplay(force) {
   var now = nowMs();
-  var beat = running ? Math.max(0, (now - startMs) * bpm / 60000.0) : 0;
+  var beat = running ? Math.max(0, beatAt(now)) : 0;
+  if (running) {
+    // Pattern przewija sie tylko w lewo: wyswietlany beat nigdy nie cofa sie.
+    if (beat < lastBeatSent) beat = lastBeatSent;
+    lastBeatSent = beat;
+  }
   var bar = running ? Math.floor(beat / beatsPerBar + 1e-9) : 0;
   var ladder = buildLadder(chordPitches(), P.octaves);
   var k = ladder.length;
@@ -717,7 +743,7 @@ function sendDisplay(force) {
   var state = {
     running: running ? 1 : 0,
     bar: bar,
-    beat: Math.round(beat * 100) / 100,
+    beat: Math.round(beat * 1000) / 1000,
     effA: effA, k: k, nomA: nomA,
     start: P.startnotes, target: P.targetnotes,
     drift: drift, driftSteps: P.driftsteps, driftBars: P.driftbars,

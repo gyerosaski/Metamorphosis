@@ -657,7 +657,7 @@ test('live tempo: observer registered once on bang and updates BPM while idle', 
   sb.onTempoProp([110]);
   eq(lastState(display).bpm, 110);
 });
-test('live tempo: change during start delay keeps fixed startMs', () => {
+test('live tempo: change during start delay keeps fixed 25 ms start', () => {
   const h = loadEngine();
   const { sb, midi } = h;
   setParams(sb, TEMPO_PARAMS);
@@ -666,7 +666,7 @@ test('live tempo: change during start delay keeps fixed startMs', () => {
   sb.noteOn(60, 100, 0);
   fakeNow = 10;
   h.emitTempo(60);
-  eq(sb.startMs, 25, '25 ms chord-collection delay is not scaled');
+  eq([sb.clockMs, sb.clockBeat], [25, 0], '25 ms chord-collection delay is not scaled');
   for (fakeNow = 0; fakeNow <= 530; fakeNow += 4) sb.tick();
   const ons = midi.filter(m => (m[0] & 0xF0) === 0x90 && m[2] > 0).length;
   eq(ons, 2, 'k=0 at 25 ms and k=1 at 525 ms at 60 BPM');
@@ -682,13 +682,15 @@ test('live tempo: mid-step slowdown preserves phase and beat continuity', () => 
   for (fakeNow = 0; fakeNow <= 148; fakeNow += 4) sb.tick(); // k=0 fired at t=28
   fakeNow = 150;
   h.emitTempo(60);
+  eq([sb.bpm, Math.round(sb.beatAt(150) * 1000) / 1000, sb.clockMs, sb.clockBeat], [60, 0.25, 150, 0.25], 'beat continuous at change');
+  fakeNow = 150; sb.sendDisplay(true);
   let st = lastState(display);
-  eq([st.bpm, st.beat, st.bar], [60, 0.25, 0], 'beat continuous at change');
-  fakeNow = 250; sb.tick();
+  eq([st.bpm, st.beat, st.bar], [60, 0.25, 0], 'state beat continuous at change');
+  fakeNow = 250; sb.sendDisplay(true);
   st = lastState(display);
   eq([st.bpm, st.beat, st.bar], [60, 0.35, 0], 'beat advances at new tempo');
   for (fakeNow = 254; fakeNow <= 1410; fakeNow += 4) sb.tick();
-  // startMs re-anchored to -100: k=1..3 due at 400/900/1400 -> ticks 402/902/1402
+  // clock re-anchored to (-100, 0.25): k=1..3 due at 400/900/1400 -> ticks 402/902/1402
   eq(times, [28, 402, 902, 1402]);
   eq(midi.filter(m => (m[0] & 0xF0) === 0x90 && m[2] > 0).map(m => m[1]).slice(0, 4), [60, 64, 60, 64]);
   eq([...new Set(lastState(display).tr.a.map(e => e[0]))], [0, 1, 2, 3], 'no skipped steps');
@@ -704,8 +706,8 @@ test('live tempo: mid-step speedup preserves phase without skipping steps', () =
   for (fakeNow = 0; fakeNow <= 148; fakeNow += 4) sb.tick(); // k=0 at t=28
   fakeNow = 150;
   h.emitTempo(240);
-  // startMs re-anchored to 87.5: k=1 due 212.5 (tick 214), k=2 at 337.5 (338), k=3 at 462.5 (tick 462)
-  for (fakeNow = 150; fakeNow <= 470; fakeNow += 4) sb.tick();
+  // clock re-anchored to (87.5, 0.25): k=1 due 212.5 (tick 214), k=2 at 337.5 (338), k=3 at 462.5 (tick 462)
+  for (fakeNow = 150; fakeNow <= 490; fakeNow += 4) sb.tick();
   eq(times, [28, 214, 338, 462], 'k=1 must not be skipped');
   eq([...new Set(lastState(display).tr.a.map(e => e[0]))], [0, 1, 2, 3]);
   eq(lastState(display).bpm, 240);
@@ -726,6 +728,95 @@ test('live tempo: sounding note-offs scale with tempo (Gate stays % of step)', (
   for (fakeNow = 80; fakeNow <= 232; fakeNow += 4) sb.tick();
   eq(sb.active.length, 0, 'note released at rescaled off time');
   eq(midi.filter(m => (m[0] & 0xF0) === 0x80).length, 1);
+});
+
+test('live tempo: display cadence stays fixed 40 ms across steps and tempo changes', () => {
+  const h = loadEngine();
+  const { sb } = h;
+  const P = Object.assign({}, TEMPO_PARAMS, { bon: 1, brate: 1, bshape: 2, bgate: 55 });
+  setParams(sb, P);
+  const times = [];
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  const orig = sb.outlet;
+  sb.outlet = function () {
+    const a = Array.prototype.slice.call(arguments);
+    if (a[0] === 1 && JSON.parse(a[2]).running) times.push(fakeNow);
+    return orig.apply(null, arguments);
+  };
+  sb.bang();
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  for (fakeNow = 0; fakeNow <= 3000; fakeNow += 4) {
+    if (fakeNow === 1000) h.emitTempo(90);
+    if (fakeNow === 1500) h.emitTempo(150);
+    if (fakeNow === 2000) h.emitTempo(120);
+    sb.tick();
+  }
+  // pomin ramke startu procesu i drugi noteOn tego samego akordu (oba w t = 0)
+  const runTimes = times.slice(times.lastIndexOf(0));
+  const intervals = [];
+  for (let i = 1; i < runTimes.length; i++) intervals.push(runTimes[i] - runTimes[i - 1]);
+  eq([...new Set(intervals)], [40], 'exactly 40 ms between every state frame (no 0/4 ms bursts)');
+});
+test('live tempo: chaotic tempo automation never moves displayed beat backwards', () => {
+  const h = loadEngine();
+  const { sb, display } = h;
+  setParams(sb, TEMPO_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sb.bang();
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  let nextCb = 0;
+  for (fakeNow = 0; fakeNow <= 4000; fakeNow += 1) {
+    if (fakeNow <= 2000 && fakeNow >= nextCb) {
+      h.emitTempo(20 + rnd() * 380);
+      nextCb = fakeNow + 1 + rnd() * 30;
+    }
+    if (fakeNow === 2050) h.emitTempo(137);
+    if (fakeNow % 4 === 0) sb.tick();
+  }
+  const states = display.filter(d => d[0] === 'state').map(d => JSON.parse(d[1]));
+  const run = states.filter(s => s.running);
+  assert(run.length > 40, 'enough running frames');
+  for (let i = 1; i < run.length; i++) {
+    assert(run[i].beat >= run[i - 1].beat, 'beat went backwards at frame ' + i + ': ' + run[i - 1].beat + ' -> ' + run[i].beat);
+  }
+  for (const s of run) {
+    if (!s.pv.a.length) continue;
+    assert.strictEqual(s.pv.a[0][0] * 0.5, s.pv.a[0][1], 'preview starts exactly at next step beat');
+    if (s.tr.a.length) assert.strictEqual(s.pv.a[0][0], s.tr.a[s.tr.a.length - 1][0] + 1, 'preview adjacent to trace');
+  }
+  const last = run[run.length - 1];
+  eq(last.bpm, 137);
+});
+test('live tempo: bang()/readSong() during playback re-anchors phase like a tempo change', () => {
+  const h = loadEngine();
+  const { sb } = h;
+  setParams(sb, TEMPO_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sb.bang();
+  const times = hookNoteOnTimes(sb, () => fakeNow);
+  sb.noteOn(60, 100, 0); sb.noteOn(64, 100, 0);
+  for (fakeNow = 0; fakeNow <= 148; fakeNow += 4) sb.tick(); // k=0 at t=28
+  fakeNow = 150;
+  h.song.tempo = 60;
+  sb.bang(); // readSong() sees new tempo while running -> applyTempo, not raw bpm assignment
+  eq([sb.bpm, Math.round(sb.beatAt(150) * 1000) / 1000, sb.clockMs, sb.clockBeat], [60, 0.25, 150, 0.25]);
+  for (fakeNow = 154; fakeNow <= 1000; fakeNow += 4) sb.tick();
+  eq(times.slice(0, 3), [28, 402, 902], 'phase preserved through a mid-run bang');
+});
+test('live tempo: beat state has 3-decimal precision (no 0.01-beat freezes)', () => {
+  const h = loadEngine();
+  const { sb, display } = h;
+  setParams(sb, TEMPO_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sb.bang();
+  sb.noteOn(60, 100, 0);
+  h.emitTempo(137); // during start delay: keeps 25 ms start, changes bpm
+  fakeNow = 112;
+  sb.sendDisplay(true);
+  // (112 - 25) * 137 / 60000 = 0.19865 -> 0.199
+  eq(lastState(display).beat, 0.199);
 });
 
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
