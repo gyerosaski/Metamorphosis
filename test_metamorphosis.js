@@ -819,5 +819,267 @@ test('live tempo: beat state has 3-decimal precision (no 0.01-beat freezes)', ()
   eq(lastState(display).beat, 0.199);
 });
 
+// --- 8. MPE: parser ekspresji, mapowanie zrodel, alokacja kanalow, routing per klawisz
+function sendBytes(sb, bytes) { for (const b of bytes) sb.processByte(b); }
+const MPE_PARAMS = {
+  octaves: 1, startnotes: 1, targetnotes: 1, evolvebars: 1, driftbars: 0, driftsteps: 1,
+  aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
+  bon: 0, brate: 1, bratemode: 0, bshape: 0, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 0,
+};
+
+test('MPE parser: per-channel pressure, 14-bit bend, CC74 slide, poly AT and running status', () => {
+  const { sb } = loadEngine();
+  setParams(sb, MPE_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  // Note On na kanale 2 (idx 1) + running status dla kolejnej nuty na kanale 3 (idx 2)
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100]);
+  eq(sb.heldCount(), 2);
+  eq(sb.chordPitches(), [60, 64]);
+  eq(sb.mpeActive(), true);
+  // Channel Pressure z running status
+  sendBytes(sb, [0xD1, 77, 55]);
+  eq(sb.inExpr[1].pressure, 55);
+  // Pitch Bend 14-bit (LSB, MSB) + running status
+  sendBytes(sb, [0xE2, 0x00, 0x50, 0x00, 0x40]); // 0x2800 = 10240, potem 8192 (center)
+  eq(sb.inExpr[2].bend, 8192);
+  sendBytes(sb, [0xE2, 0x7F, 0x7F]);            // maksimum 16383
+  eq(sb.inExpr[2].bend, 16383);
+  // CC 74 slide
+  sendBytes(sb, [0xB1, 74, 33]);
+  eq(sb.inExpr[1].slide, 33);
+  // Poly Aftertouch: tylko dla trzymanego klawisza o danym pitchu na tym kanale
+  sendBytes(sb, [0xA2, 64, 45]);
+  eq(sb.inExpr[2].pressure, 45);
+  sendBytes(sb, [0xA2, 60, 99]);                // pitch 60 nie jest trzymany na kanale 2
+  eq(sb.inExpr[2].pressure, 45);
+  // Note On resetuje ekspresje kanalu
+  sendBytes(sb, [0xD1, 100, 0x81, 60, 0, 0x91, 60, 100]);
+  eq([sb.inExpr[1].pressure, sb.inExpr[1].bend, sb.inExpr[1].slide], [0, 8192, 0]);
+  // Note Off zamyka tylko klawisz swojego kanalu
+  sendBytes(sb, [0x81, 60, 0]);
+  eq(sb.heldCount(), 1);
+  eq(sb.chordPitches(), [64]);
+});
+
+test('legacy single channel: expression forwarded channel-wide on outCh and reset on note-off', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, MPE_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x90, 60, 100]);             // jeden kanal (idx 0) -> legacy
+  eq(sb.mpeActive(), false);
+  fakeNow = 25; sb.tick();                    // k=0: Note On na outCh = 0
+  eq(midi.pop(), [0x90, 60, 96]);
+  fakeNow = 30;
+  sendBytes(sb, [0xD0, 90]);                  // channel pressure
+  sendBytes(sb, [0xB0, 74, 64]);              // slide CC74
+  sendBytes(sb, [0xE0, 0x00, 0x60]);          // bend = 0x60 << 7 = 12288
+  eq(midi, [[0xD0, 90], [0xB0, 74, 64], [0xE0, 0x00, 0x60]]);
+  midi.length = 0;
+  for (fakeNow = 34; fakeNow <= 150; fakeNow += 4) sb.tick(); // offAt = 25 + 125 = 150
+  eq(midi, [[0x80, 60, 0], [0xE0, 0x00, 0x40], [0xD0, 0], [0xB0, 74, 0]],
+     'note-off then neutral resets (bend center, pressure 0, CC74 0)');
+  // nowa nuta startuje z czysta ekspresja (Note On resetuje inExpr)
+  sendBytes(sb, [0x80, 60, 0]);
+  eq(sb.running, true, 'proces trwa w oknie GRACE_MS');
+  midi.length = 0;
+  sendBytes(sb, [0x90, 67, 100]);
+  for (fakeNow = 154; fakeNow <= 300; fakeNow += 4) sb.tick(); // k=1 o 275 ms
+  eq(midi, [[0x90, 67, 96]], 'brak zaleglych komunikatow ekspresji na nowej nucie');
+});
+
+test('MPE lower zone: per-note member channels and per-key expression routing', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, MPE_PARAMS, { startnotes: 2, targetnotes: 2 }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100]); // klawisze na dwoch kanalach -> MPE lower
+  eq(sb.memberPool(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+  fakeNow = 25; sb.tick();                     // k=0: pitch 60 (zrodlo 60@ch1)
+  eq(midi, [[0x91, 60, 96]]);
+  midi.length = 0; fakeNow = 30;
+  sendBytes(sb, [0xD1, 77, 0xB1, 74, 90, 0xE1, 0x00, 0x60]);
+  eq(midi, [[0xD1, 77], [0xB1, 74, 90], [0xE1, 0x00, 0x60]]);
+  midi.length = 0;
+  sendBytes(sb, [0xD1, 77]);                   // ta sama wartosc -> bez duplikatu
+  eq(midi, []);
+  sendBytes(sb, [0xD2, 55]);                   // ch2 (klawisz 64) nie jest zrodlem aktywnej nuty; wartosc zapamietana
+  eq(midi, []);
+  // puszczenie klawisza 60 w trakcie brzmienia nuty: dalsza ekspresja z ch1 nie jest forwardowana
+  sendBytes(sb, [0x81, 60, 0]);
+  sendBytes(sb, [0xD1, 88]);
+  eq(midi, []);
+  for (fakeNow = 34; fakeNow <= 300; fakeNow += 4) sb.tick();
+  eq(midi, [[0x81, 60, 0], [0xE1, 0x00, 0x40], [0xD1, 0], [0xB1, 74, 0], [0x92, 64, 96], [0xD2, 55]],
+     'note-off + resety na kanale 1, potem Note On na kanale 2 z poczatkowa ekspresja zrodla');
+  // ekspresja ch2 dociera do aktywnej nuty (kanal wyjsciowy idx 2); ch1 nie ma aktywnej nuty
+  midi.length = 0; fakeNow = 305;
+  sendBytes(sb, [0xB2, 74, 20, 0xD1, 120]);
+  eq(midi, [[0xB2, 74, 20]]);
+});
+
+test('MPE ladder provenance: octave duplicate degree follows the nearest source key', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, MPE_PARAMS, { octaves: 2, startnotes: 3, targetnotes: 3 }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100, 0x92, 72, 100]); // 60@ch1, 72@ch2; octaves 2 -> [60, 72, 84]
+  const entries = sb.buildLadderEntries(sb.heldEntries(), 2);
+  eq(entries.map(e => [e.pitch, e.srcPitch, e.srcCh]), [[60, 60, 1], [72, 72, 2], [84, 72, 2]],
+     '72 pochodzi z klawisza 72 (offset 0), nie z 60+12; 84 z 72+12');
+  eq(sb.stepInfo('A', 0).notes[0].srcCh, 1);
+  eq(sb.stepInfo('A', 1).notes[0].srcCh, 2);
+  eq(sb.stepInfo('A', 2).notes[0].srcCh, 2);
+  for (fakeNow = 0; fakeNow <= 300; fakeNow += 4) sb.tick(); // k=0 (25 ms), k=1 (275 ms)
+  midi.length = 0; fakeNow = 280;
+  sendBytes(sb, [0xD2, 88]);                   // aktywna nuta k=1 (72) na kanale idx2 ma zrodlo ch2
+  eq(midi, [[0xD2, 88]]);
+  midi.length = 0;
+  sendBytes(sb, [0xD1, 44]);                   // ch1 jest zrodlem tylko dla stopnia 60 (nieaktywny)
+  eq(midi, []);
+});
+
+test('MPE Block: simultaneous degree notes get distinct member channels routed to their own source keys', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, MPE_PARAMS, { startnotes: 3, targetnotes: 3, ashape: 11 }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100, 0x93, 67, 100]);
+  fakeNow = 25; sb.tick();                     // k=0 Block(A=3): [0, 1] -> 60 (src ch1) i 64 (src ch2)
+  eq(midi, [[0x91, 60, 96], [0x92, 64, 96]]);
+  midi.length = 0; fakeNow = 30;
+  sendBytes(sb, [0xD2, 44]);                   // ch2 -> tylko nuta 64
+  eq(midi, [[0xD2, 44]]);
+  midi.length = 0;
+  sendBytes(sb, [0xD1, 55]);                   // ch1 -> tylko nuta 60
+  eq(midi, [[0xD1, 55]]);
+  midi.length = 0;
+  sendBytes(sb, [0xD3, 66]);                   // ch3 (klawisz 67) nie jest zrodlem aktywnej nuty
+  eq(midi, []);
+});
+
+test('MPE expression replication: two voices on one step get separate channels, same source drives both', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, MPE_PARAMS, {
+    aon: 1, bon: 1, brate: 2,
+  }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100]);
+  fakeNow = 25; sb.tick();                     // A i B graja stopien 60 (A=1) z klawisza 60@ch1
+  eq(midi, [[0x91, 60, 96], [0x92, 60, 96]], 'dwie nuty na osobnych kanalach member');
+  midi.length = 0; fakeNow = 30;
+  sendBytes(sb, [0xD1, 64]);
+  eq(midi, [[0xD1, 64], [0xD2, 64]], 'ekspresja zrodla trafia na oba kanaly wyjsciowe');
+});
+
+test('MPE upper zone: notes on ch1 and ch2 allocate members 1..15, never master 16', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, MPE_PARAMS, { startnotes: 2, targetnotes: 2, arate: 1 }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x90, 60, 100, 0x91, 64, 100]); // nuty na ch1 (idx 0) i ch2 (idx 1) -> upper
+  eq(sb.memberPool(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+  for (fakeNow = 0; fakeNow <= 2500; fakeNow += 4) sb.tick();
+  const ons = midi.filter(m => (m[0] & 0xF0) === 0x90);
+  assert(ons.length >= 8, 'expected several generated notes');
+  assert(ons.every(m => (m[0] & 0x0F) !== 15), 'master channel 16 (idx 15) is never used for notes');
+  eq(ons.slice(0, 4).map(m => [(m[0] & 0x0F), m[1]]), [[0, 60], [1, 64], [2, 60], [3, 64]],
+     'pierwsze cztery nuty rotuja po kanalach member idx 0,1,2,3');
+});
+
+test('MPE detection upgrades single-channel run: first key stays channel-wide, new notes use member pool', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, MPE_PARAMS, { startnotes: 2, targetnotes: 2 }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100]);              // jeden palec na ch idx1 -> legacy (outCh = idx1)
+  eq(sb.mpeActive(), false);
+  fakeNow = 25; sb.tick();                     // k=0: pitch 60 na outCh idx1
+  eq(midi, [[0x91, 60, 96]]);
+  midi.length = 0; fakeNow = 30;
+  sendBytes(sb, [0xD1, 70]);                   // ekspresja kanalowa na wspolnym kanale
+  eq(midi, [[0xD1, 70]]);
+  midi.length = 0;
+  sendBytes(sb, [0x92, 64, 100]);              // drugi palec na ch idx2 -> MPE lower
+  eq(sb.mpeActive(), true);
+  eq(sb.memberPool()[0], 1);
+  for (fakeNow = 34; fakeNow <= 300; fakeNow += 4) sb.tick(); // k=1 o 275 ms: pitch 64 z ch2
+  eq(midi, [[0x81, 60, 0], [0xD1, 0], [0x91, 64, 96]],
+     'note-off k=0 + reset dawnego kanalu, potem Note On 64 na kanale member idx1');
+  midi.length = 0; fakeNow = 305;
+  sendBytes(sb, [0xD2, 77]);                   // zrodlo nowej nuty to ch2 -> kanal wyjsciowy idx1
+  eq(midi, [[0xD1, 77]]);
+  midi.length = 0;
+  sendBytes(sb, [0xD1, 99]);                   // ch1 nie jest juz zrodlem aktywnej nuty
+  eq(midi, []);
+});
+
+test('MPE stress: Block + Gate 200% + both voices stays within member channels and pairs all notes', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, MPE_PARAMS, {
+    startnotes: 6, targetnotes: 6, ashape: 11, agate: 200,
+    bon: 1, brate: 2, bshape: 11, bgate: 200,
+  }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100, 0x93, 67, 100, 0x94, 72, 100, 0x95, 76, 100, 0x96, 79, 100]);
+  for (fakeNow = 0; fakeNow <= 3000; fakeNow += 4) sb.tick();
+  fakeNow = 4000; sb.tick();                   // dogaszenie ostatnich nut (zalegle kroki pomijane, bez nowych nut)
+  const ons = midi.filter(m => (m[0] & 0xF0) === 0x90);
+  const offs = midi.filter(m => (m[0] & 0xF0) === 0x80);
+  assert(ons.length >= 60, 'expected a dense Block stream, got ' + ons.length);
+  eq(ons.length, offs.length, 'kazdy Note On ma Note Off');
+  assert(ons.every(m => { const c = m[0] & 0x0F; return c >= 1 && c <= 15; }), 'tylko kanaly member 1..15 (lower zone)');
+  eq(sb.active.length, 0);
+});
+
+test('MPE allocator: pool exhaustion steals oldest note and resets its channel expression', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, MPE_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100]); // MPE lower
+  sb.active = [];
+  for (let i = 0; i < 15; i++) {
+    sb.active.push({ voice: 'A', pitch: 40 + i, ch: i + 1, offAt: 100000, srcKey: 'x', srcCh: 1 });
+  }
+  sb.outExpr = { 1: { bend: 12288, pressure: 50, slide: 70 }, 2: { bend: 8192, pressure: 10, slide: 0 } };
+  sb.mpeNext = 0;
+  midi.length = 0;
+  const ch = sb.allocateChannel();
+  eq(ch, 1, 'najstarsza nuta (kanal idx 1) zostaje przejeta');
+  eq(midi, [[0x81, 40, 0], [0xE1, 0x00, 0x40], [0xD1, 0], [0xB1, 74, 0]],
+     'Note Off przejetej nuty + reset ekspresji tylko na jej kanale');
+  eq(sb.active.length, 14);
+  eq(midi.some(m => (m[0] & 0x0F) === 2), false, 'ekspresja innego kanalu nietknieta');
+});
+
+test('MPE panic: releases notes, resets expression, clears state and keeps zone detection', () => {
+  const { sb, midi, display } = loadEngine();
+  setParams(sb, Object.assign({}, MPE_PARAMS, { agate: 100 }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100]);
+  fakeNow = 25; sb.tick();                     // Note On 60 na kanale idx1, gate 100% -> offAt 275
+  midi.length = 0; fakeNow = 30;
+  sendBytes(sb, [0xD1, 80, 0xB1, 74, 60]);
+  eq(midi, [[0xD1, 80], [0xB1, 74, 60]]);
+  midi.length = 0;
+  sb.panic();
+  eq(midi, [[0x81, 60, 0], [0xD1, 0], [0xB1, 74, 0]], 'Note Off + resety ekspresji');
+  eq(sb.active.length, 0);
+  eq(sb.held, {});
+  eq(sb.inExpr, {});
+  eq(sb.outExpr, {});
+  eq(sb.mpeActive(), true, 'detekcja kanalow przezywa panic');
+  eq(lastState(display).running, 0);
+});
+
+test('MPE held keys: same pitch on two channels are independent; chord pitches stay unique', () => {
+  const { sb } = loadEngine();
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100, 0x92, 60, 100]);
+  eq(sb.heldCount(), 2);
+  eq(sb.chordPitches(), [60]);
+  eq(sb.buildLadderEntries(sb.heldEntries(), 2).map(e => [e.pitch, e.srcCh]), [[60, 1], [72, 1]],
+     'tie-break: nizszy kanal wygrywa');
+  sendBytes(sb, [0x81, 60, 0]);
+  eq(sb.heldCount(), 1);
+  eq(sb.buildLadderEntries(sb.heldEntries(), 2).map(e => [e.pitch, e.srcCh]), [[60, 2], [72, 2]]);
+  sendBytes(sb, [0x82, 60, 0]);
+  eq(sb.heldCount(), 0);
+});
+
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
 if (failures.length) { failures.forEach(f => console.log(' - ' + f)); process.exit(1); }

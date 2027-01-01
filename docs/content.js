@@ -620,7 +620,11 @@
   var RULES = [
     {
       id: 'start-stop', title: 'Start procesu i zbieranie akordu',
-      text: 'Pierwszy Note On startuje proces po 25 ms — tyle czasu urządzenie ma na zebranie wszystkich nut akordu z tego samego ticku. Kanał wyjściowy to kanał pierwszego Note On, który uruchomił proces.'
+      text: 'Pierwszy Note On startuje proces po 25 ms — tyle czasu urządzenie ma na zebranie wszystkich nut akordu z tego samego ticku. W trybie legacy (nuty z jednego kanału) kanał wyjściowy to kanał pierwszego Note On, który uruchomił proces. Przy nutach z co najmniej dwóch kanałów urządzenie przechodzi w tryb MPE per-note i przydziela każdej generowanej nucie własny kanał member.'
+    },
+    {
+      id: 'mpe', title: 'MPE i ekspresja per nuta',
+      text: 'Urządzenie czyta Pitch Bend (14-bit), Channel Pressure, CC 74 (Slide) oraz Poly Aftertouch. Przy nutach z jednego kanału ekspresja trafia kanałowo na kanał wyjściowy i dotyka wszystkich generowanych nut. Przy nutach z co najmniej dwóch kanałów (MPE) każda generowana nuta dostaje własny kanał member, a ekspresja trafia tylko do nut pochodzących z danego klawisza źródłowego. Strefa dolna to master 1 i członkowie 2–16; pojawienie się nut na kanale 1 przełącza na strefę górną (master 16, członkowie 1–15). Kanał master i globalna ekspresja strefy nie są używane, a Pitch Bend jest przekazywany surowo — zakres bend ustaw w instrumencie docelowym. W Live włącz MPE Mode dla kontrolera w Link, Tempo & MIDI, a w instrumencie docelowym obsługę MPE.'
     },
     {
       id: 'chord-change', title: 'Zmiana akordu w trakcie',

@@ -749,6 +749,9 @@ def build() -> dict:
         "style": "",
         "subpatcher_template": "",
         "title": "Metamorphosis",
+        # "Patch supports MPE" w Inspectorze Max for Live: bez tego Live nie
+        # przekazuje do midiin/MPE per-nutowego pitch bendu, pressure ani CC74.
+        "is_mpe": 1,
         "boxes": p.boxes,
         "lines": p.lines,
         "dependency_cache": [],
@@ -833,6 +836,8 @@ def validate(patcher: dict) -> None:
                for pl in patcher["lines"]), "engine outlet 1 must feed hero inlet 0"
     assert any(b.get("maxclass") == "newobj" and b.get("text") == "midiin" for b in boxes)
     assert any(b.get("maxclass") == "newobj" and b.get("text") == "midiout" for b in boxes)
+    assert patcher.get("is_mpe") == 1, \
+        "is_mpe=1 is required so Live forwards MPE per-note data (bend/pressure/CC74) to midiin"
     assert any(b.get("maxclass") == "newobj" and b.get("text") == "live.thisdevice" for b in boxes)
     lc_ids = [b["id"] for b in boxes if b.get("maxclass") == "newobj" and b.get("text") == "live.colors"]
     assert len(lc_ids) == 1, "missing live.colors theme refresh object"

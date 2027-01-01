@@ -50,6 +50,7 @@
 		"style": "",
 		"subpatcher_template": "",
 		"title": "Metamorphosis",
+		"is_mpe": 1,
 		"boxes": [
 			{
 				"box": {

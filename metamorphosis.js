@@ -59,6 +59,20 @@ var previewDirty = true, previewRunning = -1, previewBar = -1;
 var midiStatus = 0;
 var midiData = [];
 
+// MPE / ekspresja per nuta.
+// inExpr[ch]  = biezaca ekspresja z kanalu wejsciowego (bend 14-bit, pressure, slide CC74).
+// outExpr[ch] = ostatnio wyslane wartosci na kanale wyjsciowym (do diffowania i resetow).
+// seenNoteCh  = kanaly, na ktorych kiedykolwiek przyszedl Note On (zycie instancji JS).
+//               >= 2 kanaly wlaczaja tryb MPE; obecnosc kanalu 0 (MIDI 1) wybiera strefe gorna.
+var NEUTRAL_BEND = 8192, NEUTRAL_PRESSURE = 0, NEUTRAL_SLIDE = 0;
+var inExpr = {};
+var outExpr = {};
+var seenNoteCh = {};
+var seenNoteChCount = 0;
+var mpeNext = 0;
+
+function neutralExpr() { return { bend: NEUTRAL_BEND, pressure: NEUTRAL_PRESSURE, slide: NEUTRAL_SLIDE }; }
+
 function nowMs() { return (new Date()).getTime(); }
 function beatAt(now) {
   return clockBeat + (now - clockMs) * bpm / 60000.0;
@@ -188,14 +202,53 @@ function processByte(v) {
   midiData = [];
   var ch = midiStatus & 0x0F;
   if (type === 0x90) {
-    if (d1 > 0) noteOn(d0, d1, ch); else noteOff(d0);
+    if (d1 > 0) { resetInputExpr(ch); noteOn(d0, d1, ch); }
+    else noteOff(d0, ch);
   } else if (type === 0x80) {
-    noteOff(d0);
+    noteOff(d0, ch);
+  } else if (type === 0xA0) {                    // Poly Aftertouch -> pressure klawisza
+    if (held[makeHeldKey(d0, ch)] !== undefined) setChannelExpr(ch, "pressure", d1);
   } else if (type === 0xB0) {
     if (d0 === 120 || d0 === 123) panic();      // All Sound Off / All Notes Off
+    else if (d0 === 74) setChannelExpr(ch, "slide", d1); // MPE Slide / Timbre
+  } else if (type === 0xD0) {                    // Channel Pressure
+    setChannelExpr(ch, "pressure", d0);
+  } else if (type === 0xE0) {                    // Pitch Bend (LSB, MSB)
+    setChannelExpr(ch, "bend", d0 | (d1 << 7));
   }
   // running status remains for subsequent data bytes
 }
+
+function resetInputExpr(ch) {
+  inExpr[ch & 0x0F] = neutralExpr();
+}
+
+function setChannelExpr(ch, kind, val) {
+  ch = ch & 0x0F;
+  val = Math.round(Number(val));
+  if (isNaN(val)) return;
+  var e = inExpr[ch];
+  if (!e) { e = neutralExpr(); inExpr[ch] = e; }
+  val = kind === "bend" ? clamp(val, 0, 16383) : clamp(val, 0, 127);
+  if (e[kind] === val) return;
+  e[kind] = val;
+  forwardChannelExpr(ch, kind);
+}
+
+// ------------------------------------------------------------------ held keys / MPE state
+function makeHeldKey(pitch, ch) {
+  ch = (ch === undefined || ch === null) ? 0 : (ch & 0x0F);
+  return pitch + ":" + ch;
+}
+
+function recordNoteChannel(ch) {
+  ch = ch & 0x0F;
+  if (seenNoteCh[ch]) return;
+  seenNoteCh[ch] = true;
+  seenNoteChCount++;
+}
+
+function mpeActive() { return seenNoteChCount >= 2; }
 
 function heldCount() {
   var n = 0;
@@ -203,30 +256,63 @@ function heldCount() {
   return n;
 }
 
+function heldEntries() {
+  var out = [];
+  for (var k in held) {
+    if (!held.hasOwnProperty(k)) continue;
+    var v = held[k];
+    var p = parseInt(k, 10);
+    if (isNaN(p)) continue;
+    if (v && typeof v === "object") {
+      out.push({
+        key: k,
+        pitch: (v.pitch !== undefined && !isNaN(Number(v.pitch))) ? Number(v.pitch) : p,
+        ch: (v.ch !== undefined && v.ch !== null) ? (v.ch & 0x0F) : -1
+      });
+    } else {
+      // wpisy legacy: held[pitch] = true (podglad, testy)
+      out.push({ key: k, pitch: p, ch: -1 });
+    }
+  }
+  out.sort(function (a, b) {
+    if (a.pitch !== b.pitch) return a.pitch - b.pitch;
+    if (a.ch !== b.ch) return a.ch - b.ch;
+    return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
+  });
+  return out;
+}
+
 function chordPitches() {
+  var entries = heldEntries();
   var a = [];
-  for (var k in held) { if (held.hasOwnProperty(k)) a.push(parseInt(k, 10)); }
-  a.sort(function (x, y) { return x - y; });
+  for (var i = 0; i < entries.length; i++) {
+    if (i === 0 || entries[i].pitch !== entries[i - 1].pitch) a.push(entries[i].pitch);
+  }
   return a;
 }
 
 function noteOn(pitch, vel, ch) {
+  ch = ch & 0x0F;
+  recordNoteChannel(ch);
+  held[makeHeldKey(pitch, ch)] = { pitch: pitch, ch: ch };
   if (!running) {
-    held[pitch] = true;
-    outCh = ch & 0x0F;
+    outCh = ch;
     startProcess(nowMs());
     sendDisplay(true);
     return;
   }
-  held[pitch] = true;
   emptySince = -1;
   previewDirty = true;
   sendDisplay(true);
 }
 
-function noteOff(pitch) {
-  if (held[pitch]) {
-    delete held[pitch];
+function noteOff(pitch, ch) {
+  var removed = false;
+  var key = makeHeldKey(pitch, ch);
+  if (held[key] !== undefined) { delete held[key]; removed = true; }
+  // wpisy legacy bez kanalu (held[pitch] = true)
+  if (held[pitch] !== undefined) { delete held[pitch]; removed = true; }
+  if (removed) {
     if (heldCount() === 0) { emptySince = nowMs(); }
     previewDirty = true;
     sendDisplay(true);
@@ -265,6 +351,8 @@ function panic() {
   running = false;
   lastBeatSent = 0;
   held = {};
+  inExpr = {};
+  outExpr = {};
   emptySince = -1;
   nextA = 0; nextB = 0;
   clockMs = 0; clockBeat = 0;
@@ -308,6 +396,53 @@ function buildLadder(pitches, octaves) {
     if (j === 0 || out[j] !== out[j - 1]) dedup.push(out[j]);
   }
   return dedup;
+}
+
+// Drabina z pochodzeniem: kazdy stopien pamieta klawisz zrodlowy (MPE per-note).
+// Wejscie: wpisy z heldEntries() ({ key, pitch, ch }). Przy duplikacie wysokosci
+// (ten sam stopien z kilku klawiszy/oktaw) wygrywa: najmniejszy offset oktawy,
+// potem najnizszy pitch zrodlowy, potem najnizszy kanal.
+function buildLadderEntries(entries, octaves) {
+  var out = [];
+  if (!entries || !entries.length) return out;
+  octaves = clampInt(octaves, 1, 3);
+  var cand = [];
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i];
+    var sp = Number(e.pitch);
+    if (isNaN(sp)) continue;
+    var sc = (e.ch === undefined || e.ch === null) ? -1 : (e.ch & 0x0F);
+    for (var o = 0; o < octaves; o++) {
+      var p = sp + 12 * o;
+      if (p >= 0 && p <= 127) {
+        cand.push({ pitch: p, oct: o, srcPitch: sp, srcCh: sc, srcKey: e.key });
+      }
+    }
+  }
+  cand.sort(function (a, b) {
+    if (a.pitch !== b.pitch) return a.pitch - b.pitch;
+    if (a.oct !== b.oct) return a.oct - b.oct;
+    if (a.srcPitch !== b.srcPitch) return a.srcPitch - b.srcPitch;
+    if (a.srcCh !== b.srcCh) return a.srcCh - b.srcCh;
+    return 0;
+  });
+  for (var j = 0; j < cand.length; j++) {
+    if (j === 0 || cand[j].pitch !== cand[j - 1].pitch) {
+      out.push({
+        pitch: cand[j].pitch,
+        srcKey: cand[j].srcKey,
+        srcCh: cand[j].srcCh,
+        srcPitch: cand[j].srcPitch,
+        oct: cand[j].oct
+      });
+    }
+  }
+  return out;
+}
+
+// Stopnie drabiny z biezacego akordu (zrodlo dla stepInfo i MPE).
+function currentLadderEntries() {
+  return buildLadderEntries(heldEntries(), P.octaves);
 }
 
 // Liczba aktywnych stopni drabiny w takcie `bar` (proces addytywny/subtrakcyjny).
@@ -494,7 +629,7 @@ function stepInfo(voice, k) {
   var beats = k * stepBeats;
   var bar = Math.floor(beats / beatsPerBar + 1e-9);
 
-  var ladder = buildLadder(chordPitches(), P.octaves);
+  var ladder = currentLadderEntries();
   if (!ladder.length) return null;
   var ladderLen = ladder.length;
   var nominalA = activeCountAtBar(bar);
@@ -508,14 +643,16 @@ function stepInfo(voice, k) {
   var anyPlayable = false;
   for (var ni = 0; ni < idxs.length; ni++) {
     var idx = idxs[ni];
-    var pitch = ladder[idx] + 12 * oct;
+    var entry = ladder[idx];
+    var pitch = entry.pitch + 12 * oct;
     var accentApplied = idx === 0 ? accentMax : 0;
     var vel = clampInt(P.velocity + accentApplied, 1, 127);
     var notePlayable = pitch >= 0 && pitch <= 127;
     if (notePlayable) anyPlayable = true;
     notes.push({
       idx: idx, pitch: pitch, playable: notePlayable,
-      velocity: vel, accentApplied: accentApplied
+      velocity: vel, accentApplied: accentApplied,
+      srcKey: entry.srcKey, srcCh: entry.srcCh, srcPitch: entry.srcPitch
     });
   }
   var primary = notes[0];
@@ -643,15 +780,19 @@ function tick() {
       }
     }
   }
-  // note-off dla wybrzmialych nut
+  // note-off dla wybrzmialych nut (po zwolnieniu ostatniej nuty na kanale: reset ekspresji)
   if (active.length) {
     var keep = [];
+    var endedCh = [];
     for (var i = 0; i < active.length; i++) {
       var a = active[i];
-      if (a.offAt <= now) { sendRaw([0x80 | (a.ch & 0x0F), a.pitch & 0x7F, 0]); }
-      else keep.push(a);
+      if (a.offAt <= now) {
+        sendRaw([0x80 | (a.ch & 0x0F), a.pitch & 0x7F, 0]);
+        endedCh.push(a.ch);
+      } else keep.push(a);
     }
     active = keep;
+    resetExprChannels(endedCh);
   }
   // odswiezanie displayu w stalym rytmie (bar / aktywna liczba nut / playhead)
   var dispEvery = running ? DISPLAY_MS : 120;
@@ -674,38 +815,192 @@ function fireStep(voice, k, now) {
   previewDirty = true;
   for (var n = 0; n < info.notes.length; n++) {
     var note = info.notes[n];
-    if (note.playable) hammer(voice, note.pitch, note.velocity, now, now + info.durationMs);
+    if (note.playable) hammer(voice, note, now, now + info.durationMs);
   }
 }
 
-function hammer(voice, pitch, vel, onMs, offMs) {
-  // jesli ta sama wysokosc juz brzmi (na tym samym kanale), najpierw note-off
-  for (var i = active.length - 1; i >= 0; i--) {
-    if (active[i].pitch === pitch && active[i].ch === outCh) {
-      sendRaw([0x80 | (active[i].ch & 0x0F), pitch & 0x7F, 0]);
-      active.splice(i, 1);
+// ------------------------------------------------------------------ MPE: kanaly i ekspresja
+function channelBusy(ch) {
+  for (var i = 0; i < active.length; i++) if (active[i].ch === ch) return true;
+  return false;
+}
+
+// Pula kanalow member wg wykrytej strefy.
+// Lower zone: master 1 (indeks 0), czlonkowie 2-16 (indeksy 1-15).
+// Upper zone: master 16 (indeks 15), czlonkowie 1-15 (indeksy 0-14).
+function memberPool() {
+  var pool = [];
+  if (seenNoteCh[0]) { for (var u = 0; u <= 14; u++) pool.push(u); }
+  else { for (var l = 1; l <= 15; l++) pool.push(l); }
+  return pool;
+}
+
+function stealOldest() {
+  if (!active.length) return -1;
+  // Najstarsza nuta, ale tylko z puli member (po zmianie strefy w trakcie nuta
+  // z kanalu poza pula nie moze zostac oddana jako kanal wyjsciowy).
+  var pick = 0;
+  var pool = memberPool();
+  for (var i = 0; i < active.length; i++) {
+    for (var j = 0; j < pool.length; j++) {
+      if (pool[j] === active[i].ch) { pick = i; i = active.length; break; }
     }
   }
-  sendRaw([0x90 | (outCh & 0x0F), pitch & 0x7F, vel & 0x7F]);
-  active.push({ voice: voice, pitch: pitch, ch: outCh, offAt: offMs });
+  var a = active.splice(pick, 1)[0];
+  sendRaw([0x80 | (a.ch & 0x0F), a.pitch & 0x7F, 0]);
+  releaseExprIfIdle(a.ch);
+  return a.ch;
+}
+
+function allocateChannel() {
+  if (!mpeActive()) return outCh;
+  var pool = memberPool();
+  var n = pool.length;
+  for (var i = 0; i < n; i++) {
+    var idx = (mpeNext + i) % n;
+    if (!channelBusy(pool[idx])) { mpeNext = (idx + 1) % n; return pool[idx]; }
+  }
+  var stolen = stealOldest();
+  if (stolen >= 0) {
+    for (var j = 0; j < n; j++) {
+      if (pool[j] === stolen) { mpeNext = (j + 1) % n; break; }
+    }
+    return stolen;
+  }
+  return pool[0];
+}
+
+// Ekspresja na wyjsciu: outExpr[ch] pamieta ostatnio wyslane wartosci.
+function exprOf(ch) {
+  var e = outExpr[ch];
+  if (!e) { e = neutralExpr(); outExpr[ch] = e; }
+  return e;
+}
+
+function sendExprValue(ch, kind, val) {
+  ch = ch & 0x0F;
+  val = Math.round(Number(val));
+  if (isNaN(val)) return;
+  val = kind === "bend" ? clamp(val, 0, 16383) : clamp(val, 0, 127);
+  var cur = exprOf(ch);
+  if (cur[kind] === val) return;
+  cur[kind] = val;
+  if (kind === "bend") sendRaw([0xE0 | ch, val & 0x7F, (val >> 7) & 0x7F]);
+  else if (kind === "pressure") sendRaw([0xD0 | ch, val & 0x7F]);
+  else if (kind === "slide") sendRaw([0xB0 | ch, 74, val & 0x7F]);
+}
+
+function resetChannelExpr(ch) {
+  ch = ch & 0x0F;
+  var cur = outExpr[ch];
+  if (!cur) return;
+  if (cur.bend !== NEUTRAL_BEND) sendExprValue(ch, "bend", NEUTRAL_BEND);
+  if (cur.pressure !== NEUTRAL_PRESSURE) sendExprValue(ch, "pressure", NEUTRAL_PRESSURE);
+  if (cur.slide !== NEUTRAL_SLIDE) sendExprValue(ch, "slide", NEUTRAL_SLIDE);
+  delete outExpr[ch];
+}
+
+function releaseExprIfIdle(ch) {
+  for (var i = 0; i < active.length; i++) if (active[i].ch === ch) return;
+  resetChannelExpr(ch);
+}
+
+function resetExprChannels(list) {
+  var seen = {};
+  for (var i = 0; i < list.length; i++) {
+    var ch = list[i] & 0x0F;
+    if (seen[ch]) continue;
+    seen[ch] = true;
+    releaseExprIfIdle(ch);
+  }
+}
+
+// Zmiana ekspresji na kanale wejsciowym `ch`: tylko aktywne nuty, ktorych klawisz
+// zrodlowy jest nadal trzymany na tym kanale (MPE), albo wszystkie nuty na wspolnym
+// kanale wyjsciowym (tryb legacy / pojedynczy kanal).
+function forwardChannelExpr(ch, kind) {
+  if (!active.length) return;
+  var e = inExpr[ch];
+  if (!e) return;
+  var val = e[kind];
+  for (var i = 0; i < active.length; i++) {
+    var a = active[i];
+    if (a.srcCh !== ch) continue;
+    var h = held[a.srcKey];
+    if (h === undefined || h === null) continue;
+    if (h !== true && typeof h === "object" && h.ch !== undefined && h.ch !== ch) continue;
+    sendExprValue(a.ch, kind, val);
+  }
+}
+
+// Biezaca ekspresja klawisza zrodlowego (null gdy zrodlo bez kanalu / juz nie trzymane).
+function sourceExpr(srcKey, srcCh) {
+  if (srcCh === undefined || srcCh === null || srcCh < 0) return null;
+  var h = held[srcKey];
+  if (h === undefined || h === null) return null;
+  if (h !== true && typeof h === "object" && h.ch !== undefined && h.ch !== srcCh) return null;
+  return inExpr[srcCh] || null;
+}
+
+function sendInitialExpr(ch, srcKey, srcCh) {
+  var e = sourceExpr(srcKey, srcCh);
+  if (!e) return;
+  sendExprValue(ch, "bend", e.bend);
+  sendExprValue(ch, "pressure", e.pressure);
+  sendExprValue(ch, "slide", e.slide);
+}
+
+// Przed ponownym uzyciem wolnego kanalu: wyzeruj pozostawiona ekspresje.
+function prepareChannel(ch) {
+  if (channelBusy(ch)) return;
+  resetChannelExpr(ch);
+}
+
+function hammer(voice, note, now, offMs) {
+  var pitch = note.pitch, vel = note.velocity;
+  var ch = allocateChannel();
+  if (!mpeActive()) {
+    // legacy: jesli ta sama wysokosc juz brzmi na kanale wyjsciowym, najpierw note-off
+    for (var i = active.length - 1; i >= 0; i--) {
+      if (active[i].pitch === pitch && active[i].ch === ch) {
+        sendRaw([0x80 | (active[i].ch & 0x0F), pitch & 0x7F, 0]);
+        active.splice(i, 1);
+        releaseExprIfIdle(ch);
+      }
+    }
+  }
+  prepareChannel(ch);
+  sendRaw([0x90 | (ch & 0x0F), pitch & 0x7F, vel & 0x7F]);
+  sendInitialExpr(ch, note.srcKey, note.srcCh);
+  active.push({
+    voice: voice, pitch: pitch, ch: ch, offAt: offMs,
+    srcKey: note.srcKey, srcCh: note.srcCh
+  });
 }
 
 function releaseVoice(voice) {
   var keep = [];
+  var ended = [];
   for (var i = 0; i < active.length; i++) {
     var a = active[i];
-    if (a.voice === voice) sendRaw([0x80 | (a.ch & 0x0F), a.pitch & 0x7F, 0]);
-    else keep.push(a);
+    if (a.voice === voice) {
+      sendRaw([0x80 | (a.ch & 0x0F), a.pitch & 0x7F, 0]);
+      ended.push(a.ch);
+    } else keep.push(a);
   }
   active = keep;
+  resetExprChannels(ended);
 }
 
 function releaseAll() {
+  var ended = [];
   for (var i = 0; i < active.length; i++) {
     var a = active[i];
     sendRaw([0x80 | (a.ch & 0x0F), a.pitch & 0x7F, 0]);
+    ended.push(a.ch);
   }
   active = [];
+  resetExprChannels(ended);
 }
 
 function sendRaw(bytes) {
