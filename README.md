@@ -242,7 +242,7 @@ Pierwsze `pre` taktów to dojście Start→Target (nie należy do cyklu); od tak
 ### Czas
 - Scheduler to `Task` w Max js tykający co **4 ms**. Tempo jest śledzone na żywo przez obserwator `LiveAPI` właściwości `tempo` obiektu `live_set` (rejestrowany w `bang()` z `live.thisdevice`). Zegar muzyczny to para punktów zaczepienia `(clockMs, clockBeat)` z `beatAt(now)`/`beatZeroMs()`; zmiana tempa przesuwa zaczepienie tak, aby bieżący beat się nie zmienił (kroki nie są pomijane ani powtarzane), a w oknie startowym (przed `clockMs`) zmienia tylko `bpm`, zostawiając stałe 25 ms startu. Pozostały czas wybrzmienia aktywnych nut skaluje się z nową długością kroku, więc Gate nadal jest procentem kroku. Callback tempa nie wysyła `state` w trakcie gry (brak zalewania UI i resetowania rytmu Pattern); `readSong()` w trakcie gry kieruje tempo przez tę samą ścieżkę re-anchoringu. Metrum (`signature_numerator`/`signature_denominator`) oraz zapasowy odczyt tempa są pobierane przez `LiveAPI("live_set")` w `loadbang()`/`bang()` i przy starcie procesu.
 - Jitter Note On w teście 1/16: około **±6 ms** (prototyp, nie sample-accurate).
-- Zmiana parametrów w trakcie gry działa od następnego kroku; zmiana `Rate` lub `Mode` w trakcie może przeskoczyć fazę (siatka liczona od startu procesu).
+- Zmiana parametrów w trakcie gry działa od następnego kroku; zmiana `Rate` lub `Mode` w trakcie może przeskoczyć fazę (siatka liczona od startu procesu), ale głos jest re-anchorowany na pierwszy punkt nowej siatki od bieżącego beatu — czeka najwyżej jeden nowy krok, gra dalej i od razu wraca w podglądzie `Pattern`.
 
 ## Parametry (23 + Device On)
 

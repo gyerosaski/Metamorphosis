@@ -165,15 +165,31 @@ function evolvebars(v) { P.evolvebars = clampInt(v, 1, 16); changed(); }
 function driftbars(v) { P.driftbars = clampInt(v, 0, 16); changed(); }
 function driftsteps(v) { P.driftsteps = clampInt(v, 1, 8); changed(); }
 function aon(v) { var n = v ? 1 : 0; if (!n && P.aon) releaseVoice("A"); P.aon = n; changed(); }
-function arate(v) { P.arate = clampInt(v, 0, BASE_RATE_MAX); changed(); }
-function aratemode(v) { P.aratemode = clampInt(v, 0, RATE_MODE_MAX); changed(); }
+function arate(v) {
+  var n = clampInt(v, 0, BASE_RATE_MAX);
+  if (n !== P.arate) { P.arate = n; resyncVoice("A"); }
+  changed();
+}
+function aratemode(v) {
+  var n = clampInt(v, 0, RATE_MODE_MAX);
+  if (n !== P.aratemode) { P.aratemode = n; resyncVoice("A"); }
+  changed();
+}
 function ashape(v) { P.ashape = clampInt(v, 0, SHAPE_MAX); changed(); }
 function aphase(v) { P.aphase = clampInt(v, 0, 15); changed(); }
 function agate(v) { P.agate = clamp(Number(v), 5, 200); changed(); }
 function aoct(v) { P.aoct = clampInt(v, -2, 2); changed(); }
 function bon(v) { var n = v ? 1 : 0; if (!n && P.bon) releaseVoice("B"); P.bon = n; changed(); }
-function brate(v) { P.brate = clampInt(v, 0, BASE_RATE_MAX); changed(); }
-function bratemode(v) { P.bratemode = clampInt(v, 0, RATE_MODE_MAX); changed(); }
+function brate(v) {
+  var n = clampInt(v, 0, BASE_RATE_MAX);
+  if (n !== P.brate) { P.brate = n; resyncVoice("B"); }
+  changed();
+}
+function bratemode(v) {
+  var n = clampInt(v, 0, RATE_MODE_MAX);
+  if (n !== P.bratemode) { P.bratemode = n; resyncVoice("B"); }
+  changed();
+}
 function bshape(v) { P.bshape = clampInt(v, 0, SHAPE_MAX); changed(); }
 function bphase(v) { P.bphase = clampInt(v, 0, 15); changed(); }
 function bgate(v) { P.bgate = clamp(Number(v), 5, 200); changed(); }
@@ -212,6 +228,21 @@ function hold(v) {
 function changed() {
   previewDirty = true;
   sendDisplay(true);
+}
+
+// Po zmianie Rate/Mode przelicza najblizszy krok glosu na nowej siatce
+// (liczonej od startu procesu), tak aby nie zostal on odlozony o stary_k * nowy_krok.
+function resyncVoice(voice) {
+  if (!running) return;
+  var isA = (voice === "A");
+  var stepBeats = rateBeats(isA ? P.arate : P.brate,
+                            isA ? P.aratemode : P.bratemode);
+  if (!(stepBeats > 0)) return;
+  var beat = beatAt(nowMs());
+  var k = beat > 0 ? Math.ceil(beat / stepBeats - 1e-9) : 0;
+  if (k < 0) k = 0;
+  if (isA) nextA = k; else nextB = k;
+  previewDirty = true;
 }
 
 // ------------------------------------------------------------------ MIDI input parsing

@@ -585,6 +585,53 @@ test('Pattern state: trace = actually fired steps, trimmed to the window; previe
   eq([st.pv.a[0][0], st.pv.b[0][0]], [sb.nextA, sb.nextB], 'preview starts at next k (no duplicate ghost)');
   assert(st.pv.a.length > 0 && st.pv.b.length > 0);
 });
+test('rate change mid-run to slower realigns voice B: keeps playing and Pattern trace/preview stay visible', () => {
+  const { sb, midi, display } = loadEngine();
+  setParams(sb, { octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
+    aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
+    bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
+  let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  runTicks(sb, 0, 3000);
+  fakeNow = 3000; sb.nowMs = function () { return fakeNow; };
+  const nextA0 = sb.nextA;
+  eq(sb.nextB, 24, 'B step counter accumulated on fast 1/16 grid');
+  sb.brate(4); // 1/16 -> 1/2 (2 beats per step) at beat 5.95
+  eq(sb.nextB, 3, 'B re-anchored to first point on new 1/2 grid at/after current beat');
+  const onsBefore = midi.filter(m => (m[0] & 0xF0) === 0x90).length;
+  runTicks(sb, 3004, 3100);
+  const onsAfter = midi.filter(m => (m[0] & 0xF0) === 0x90).length;
+  assert(onsAfter > onsBefore, 'B fires on the next 1/2-grid boundary (beat 6)');
+  assert(sb.nextA >= nextA0 + 1, 'A keeps its cadence');
+  const st = lastState(display);
+  assert(st.tr.b.length > 0, 'B history visible in Pattern right after change');
+  assert(st.pv.b.length > 0, 'B preview visible in Pattern right after change');
+  assert(st.pv.b[0][0] === sb.nextB, 'B preview starts at re-anchored nextB');
+});
+test('rate/mode changes re-anchor only the changed voice; same-value and faster changes are safe', () => {
+  const { sb, display } = loadEngine();
+  setParams(sb, { octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
+    aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
+    bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 50, boct: 0, velocity: 96, accent: 12 });
+  let fakeNow = 0; sb.nowMs = function () { return fakeNow; };
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  runTicks(sb, 0, 3000);
+  fakeNow = 3000; sb.nowMs = function () { return fakeNow; };
+  const nextB0 = sb.nextB;
+  sb.brate(1); // same value 1/16: must not move the pending step
+  eq(sb.nextB, nextB0, 'same-value setter does not move pending step');
+  sb.arate(4); // A 1/8 -> 1/2 (2 beats)
+  eq(sb.nextA, 3, 'A slowed re-anchors to new grid');
+  sb.aratemode(2); // A 1/2 -> 1/2. (3 beats)
+  eq(sb.nextA, 2, 'A slower mode change re-anchors to new grid');
+  sb.brate(0); // B 1/16 -> 1/32 (0.125 beat)
+  eq(sb.nextB, 48, 'B faster re-anchors to new grid');
+  runTicks(sb, 3004, 3100);
+  assert(sb.nextA >= 3, 'A fires on next beat-6 boundary after mode change');
+  const st = lastState(display);
+  assert(st.tr.a.length > 0 && st.tr.b.length > 0, 'both voices keep Pattern history');
+  assert(st.pv.a.length > 0 && st.pv.b.length > 0, 'both voices keep Pattern preview');
+});
 test('Pattern state: panic clears trace/preview; voice off hides its steps; param change refreshes preview', () => {
   const { sb, display } = loadEngine();
   setParams(sb, { octaves: 1, startnotes: 2, targetnotes: 2, evolvebars: 1,

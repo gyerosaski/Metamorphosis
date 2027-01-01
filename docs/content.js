@@ -657,7 +657,7 @@
     },
     {
       id: 'timing', title: 'Czas, tempo i metrum',
-      text: 'Scheduler tyka co 4 ms, a tempo i metrum pochodzą z Live. Zmiana parametru działa od następnego kroku. Zmiana Rate lub Mode w trakcie może przeskoczyć krok, bo siatka jest liczona od startu procesu.'
+      text: 'Scheduler tyka co 4 ms, a tempo i metrum pochodzą z Live. Zmiana parametru działa od następnego kroku. Zmiana Rate lub Mode w trakcie może przeskoczyć fazę, bo siatka jest liczona od startu procesu, ale głos trafia na pierwszy punkt nowej siatki od bieżącego beatu — czeka najwyżej jeden nowy krok i gra dalej.'
     },
     {
       id: 'voice-off', title: 'Wyłączanie głosu',

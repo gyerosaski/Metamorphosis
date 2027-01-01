@@ -566,8 +566,14 @@
         if (!n && P.aon) this.releaseVoice('A', now, 'voice-off');
         P.aon = n;
         break;
-      case 'arate': P.arate = clampInt(v, 0, BASE_RATE_MAX); break;
-      case 'aratemode': P.aratemode = clampInt(v, 0, RATE_MODE_MAX); break;
+      case 'arate':
+        n = clampInt(v, 0, BASE_RATE_MAX);
+        if (n !== P.arate) { P.arate = n; this.resyncVoice('A', now); }
+        break;
+      case 'aratemode':
+        n = clampInt(v, 0, RATE_MODE_MAX);
+        if (n !== P.aratemode) { P.aratemode = n; this.resyncVoice('A', now); }
+        break;
       case 'ashape': P.ashape = clampInt(v, 0, SHAPE_MAX); break;
       case 'aphase': P.aphase = clampInt(v, 0, 15); break;
       case 'agate': P.agate = clamp(Number(v), 5, 200); break;
@@ -577,8 +583,14 @@
         if (!n && P.bon) this.releaseVoice('B', now, 'voice-off');
         P.bon = n;
         break;
-      case 'brate': P.brate = clampInt(v, 0, BASE_RATE_MAX); break;
-      case 'bratemode': P.bratemode = clampInt(v, 0, RATE_MODE_MAX); break;
+      case 'brate':
+        n = clampInt(v, 0, BASE_RATE_MAX);
+        if (n !== P.brate) { P.brate = n; this.resyncVoice('B', now); }
+        break;
+      case 'bratemode':
+        n = clampInt(v, 0, RATE_MODE_MAX);
+        if (n !== P.bratemode) { P.bratemode = n; this.resyncVoice('B', now); }
+        break;
       case 'bshape': P.bshape = clampInt(v, 0, SHAPE_MAX); break;
       case 'bphase': P.bphase = clampInt(v, 0, 15); break;
       case 'bgate': P.bgate = clamp(Number(v), 5, 200); break;
@@ -672,6 +684,20 @@
     this.lastIdxB = -1;
     this.lastNoteA = -1;
     this.lastNoteB = -1;
+  };
+
+  // Po zmianie Rate/Mode przelicza najblizszy krok glosu na nowej siatce
+  // (od startu procesu), zeby glos nie milczal o stary_k * nowy_krok.
+  Sim.prototype.resyncVoice = function (voice, now) {
+    if (!this.running) return;
+    var P = this.P;
+    var isA = (voice === 'A');
+    var stepBeats = rateBeats(isA ? P.arate : P.brate, isA ? P.aratemode : P.bratemode);
+    if (!(stepBeats > 0)) return;
+    var beat = (now - this.startMs) * this.bpm / 60000.0;
+    var k = beat > 0 ? Math.ceil(beat / stepBeats - 1e-9) : 0;
+    if (k < 0) k = 0;
+    if (isA) this.nextA = k; else this.nextB = k;
   };
 
   Sim.prototype.panic = function (now) {

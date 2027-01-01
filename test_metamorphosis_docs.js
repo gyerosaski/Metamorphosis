@@ -616,6 +616,49 @@ test('state trace/preview match model evaluateStep and simulator stream', () => 
   assert.deepStrictEqual(st.pv.b, previewFromModel('B', sb.nextB), 'preview B vs model');
 });
 
+test('mid-run slower rate change realigns engine and model identically (no silent voice)', () => {
+  const song = { bpm: 120, num: 4, den: 4 };
+  const engine = loadEngine(song);
+  const sb = engine.sb;
+  const P = modelParams({
+    octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
+    aon: 1, arate: 2, aratemode: 0, ashape: 0, aphase: 0, agate: 50, aoct: 0,
+    bon: 1, brate: 1, bratemode: 0, bshape: 2, bphase: 0, bgate: 50, boct: 0,
+    velocity: 96, accent: 12
+  });
+  setRealParams(sb, P);
+  engine.setNow(0);
+  const modelOns = [];
+  const sim = new M.Sim({
+    params: P, bpm: song.bpm, beatsPerBar: 4,
+    onMidi: function (bytes, meta) { if (meta.kind === 'on') modelOns.push(meta); }
+  });
+  const chord = [60, 64, 67, 72];
+  chord.forEach(p => { sb.noteOn(p, 100, 0); sim.noteOn(p, 100, 0, 0); });
+  for (let t = 0; t <= 3000; t += 4) {
+    engine.setNow(t); sb.tick(); sim.tick(t);
+  }
+  engine.setNow(3000);
+  sb.brate(4); // 1/16 -> 1/2 in the middle of bar 2
+  sim.setParam('brate', 4, 3000);
+  assert.strictEqual(sb.nextB, 3, 'engine re-anchors B to beat 6 on the 1/2 grid');
+  assert.strictEqual(sim.nextB, sb.nextB, 'model re-anchors B identically');
+  for (let t = 3004; t <= 6000; t += 4) {
+    engine.setNow(t); sb.tick(); sim.tick(t);
+  }
+  assert(sb.nextB > 4, 'B keeps firing after the slower rate change');
+  assert.strictEqual(sim.nextB, sb.nextB, 'engine/model nextB stay in sync after change');
+  const engOns = engine.midi.filter(m => (m.bytes[0] & 0xF0) === 0x90 && m.bytes[2] > 0)
+    .map(m => [m.bytes[1], m.bytes[2]]);
+  const modOns = modelOns.map(m => [m.pitch, m.velocity]);
+  assert.deepStrictEqual(engOns, modOns, 'engine/model Note On stream with mid-run rate change');
+  sb.agate(P.agate); // force snapshot
+  const st = JSON.parse(engine.display[engine.display.length - 1][1]);
+  assert(st.tr.b.length > 0, 'B history visible in Pattern after change');
+  assert(st.pv.b.length > 0, 'B preview visible in Pattern after change');
+  assert.strictEqual(st.pv.b[0][0], sb.nextB, 'B preview starts at re-anchored nextB');
+});
+
 test('Block: engine and documentation model agree on multi-note trace, preview and stream', () => {
   const song = { bpm: 120, num: 4, den: 4 };
   const engine = loadEngine(song);
