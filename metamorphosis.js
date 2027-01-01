@@ -33,8 +33,10 @@ var LATE_SKIP_MS = 20;     // pomijanie zaleglych krokow (bez bursts)
 
 // held = aktywny akord wejściowy arpeggio (przy Hold On może być zapamiętany po puszczeniu klawiszy).
 // down = fizycznie wciśnięte klawisze (Hold: zastępowanie / dodawanie / usuwanie nut; MPE: źródło ekspresji).
+// latchExpr = ekspresja zamrożona przy puszczeniu klawisza pod Hold On (szczyt Pressure/CC74, ostatni Bend).
 var held = {};
 var down = {};
+var latchExpr = {};
 var running = false;
 // Zegar muzyczny: beat(now) = clockBeat + (now - clockMs) * bpm / 60000.
 // Zmiana tempa tylko przesuwa punkty zaczepienia (clockMs, clockBeat), wiec beat jest ciagly.
@@ -191,6 +193,7 @@ function hold(v) {
       if (e.ch >= 0) next[e.key] = { pitch: e.pitch, ch: e.ch };
     }
     held = next;
+    latchExpr = {};
     if (heldCount() === 0) {
       if (running) { stopFromIdle(); return; }
       emptySince = -1;
@@ -315,7 +318,28 @@ function setChannelExpr(ch, kind, val) {
   val = kind === "bend" ? clamp(val, 0, 16383) : clamp(val, 0, 127);
   if (e[kind] === val) return;
   e[kind] = val;
+  trackDownExpr(ch, kind, val);
   forwardChannelExpr(ch, kind);
+}
+
+// Śledź ekspresję per fizycznie trzymany klawisz. Dla Hold zapamiętujemy
+// szczyt Pressure/CC74 (odporność na schodzący do zera ogon zwolnienia klawisza)
+// oraz ostatni Pitch Bend.
+function trackDownExpr(ch, kind, val) {
+  for (var k in down) {
+    if (!down.hasOwnProperty(k)) continue;
+    var d = down[k];
+    if (!d || typeof d !== "object" || d.ch !== ch) continue;
+    if (kind === "bend") {
+      d.bend = val;
+    } else if (kind === "pressure") {
+      d.pressure = val;
+      if (val > d.peakPressure) d.peakPressure = val;
+    } else if (kind === "slide") {
+      d.slide = val;
+      if (val > d.peakSlide) d.peakSlide = val;
+    }
+  }
 }
 
 // ------------------------------------------------------------------ held keys / MPE state
@@ -404,13 +428,20 @@ function noteOn(pitch, vel, ch) {
   var key = makeHeldKey(pitch, ch);
   var hadDown = downCount() > 0;
   var now = nowMs();
-  down[key] = { pitch: pitch, ch: ch };
+  var curExpr = inExpr[ch] || neutralExpr();
+  down[key] = {
+    pitch: pitch, ch: ch,
+    bend: curExpr.bend, pressure: curExpr.pressure, slide: curExpr.slide,
+    peakPressure: curExpr.pressure, peakSlide: curExpr.slide
+  };
+  if (latchExpr[key] !== undefined) delete latchExpr[key];
   if (P.hold) {
     // Stock Arpeggiator Hold:
     // - brak fizycznie trzymanych klawiszy -> nowy klawisz zastępuje zapamiętany akord,
     // - jakiś klawisz jest trzymany -> nowa nuta dodaje się, a powtórzona usuwa.
     if (!hadDown) {
       held = {};
+      latchExpr = {};
       held[key] = { pitch: pitch, ch: ch };
     } else if (heldHasPitch(pitch)) {
       removeHeldPitch(pitch);
@@ -436,8 +467,26 @@ function noteOn(pitch, vel, ch) {
 function noteOff(pitch, ch) {
   ch = ch & 0x0F;
   var key = makeHeldKey(pitch, ch);
-  if (down[key] !== undefined) delete down[key];
-  if (P.hold) return; // zapamiętany akord zostaje po puszczeniu klawiszy
+  var dx = down[key];
+  if (dx !== undefined) delete down[key];
+  if (P.hold) {
+    // Zapamiętany akord zostaje po puszczeniu klawiszy. Jeśli źródło nadal jest
+    // w akordzie, zamroź ekspresję (szczyt Pressure/CC74 + ostatni Bend) i przywróć
+    // ją brzmiącym nutom, żeby ogon zwolnienia (Pressure 0) ich nie wyciszył.
+    if (dx && typeof dx === "object" && held[key] !== undefined) {
+      var snap = {
+        bend: dx.bend,
+        pressure: dx.peakPressure,
+        slide: dx.peakSlide
+      };
+      latchExpr[key] = snap;
+      applySnapshotToActive(key, snap);
+    } else if (latchExpr[key] !== undefined) {
+      delete latchExpr[key];
+    }
+    return;
+  }
+  if (latchExpr[key] !== undefined) delete latchExpr[key];
   var removed = false;
   if (held[key] !== undefined) { delete held[key]; removed = true; }
   // wpisy legacy bez kanalu (held[pitch] = true)
@@ -482,6 +531,7 @@ function panic() {
   lastBeatSent = 0;
   held = {};
   down = {};
+  latchExpr = {};
   inExpr = {};
   outExpr = {};
   emptySince = -1;
@@ -1064,13 +1114,32 @@ function forwardChannelExpr(ch, kind) {
   }
 }
 
-// Biezaca ekspresja klawisza zrodlowego (null gdy zrodlo bez kanalu / juz nie trzymane).
+// Biezaca ekspresja klawisza zrodlowego. Gdy klawisz jest fizycznie trzymany,
+// uzywamy zywego inExpr; gdy zostal puszczony pod Hold On, ale jego zrodlo nadal
+// jest w zapamietanym akordzie, uzywamy zamrozonego snapshotu latchExpr.
 function sourceExpr(srcKey, srcCh) {
   if (srcCh === undefined || srcCh === null || srcCh < 0) return null;
   var h = down[srcKey];
-  if (h === undefined || h === null) return null;
-  if (h !== true && typeof h === "object" && h.ch !== undefined && h.ch !== srcCh) return null;
-  return inExpr[srcCh] || null;
+  if (h !== undefined && h !== null) {
+    if (h !== true && typeof h === "object" && h.ch !== undefined && h.ch !== srcCh) return null;
+    return inExpr[srcCh] || null;
+  }
+  if (P.hold && held.hasOwnProperty(srcKey) && latchExpr[srcKey] !== undefined) {
+    return latchExpr[srcKey];
+  }
+  return null;
+}
+
+// Przywroc zamrozona ekspresje wszystkim aktualnie brzmiacym nutom danego zrodla.
+function applySnapshotToActive(srcKey, snap) {
+  if (!active.length) return;
+  for (var i = 0; i < active.length; i++) {
+    var a = active[i];
+    if (a.srcKey !== srcKey) continue;
+    sendExprValue(a.ch, "bend", snap.bend);
+    sendExprValue(a.ch, "pressure", snap.pressure);
+    sendExprValue(a.ch, "slide", snap.slide);
+  }
 }
 
 function sendInitialExpr(ch, srcKey, srcCh) {

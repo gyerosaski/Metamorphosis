@@ -366,6 +366,69 @@ test('Hold + MPE: latched notes stop receiving expression from released keys; ne
   eq(midi, [[0xD2, 80]], 'ekspresja trafia tylko do nuty pochodzącej z aktywnego klawisza');
 });
 
+test('Hold + MPE: latched notes keep frozen peak Pressure/CC74 and last Bend after release-to-zero', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, HOLD_PARAMS, { startnotes: 2, targetnotes: 2, agate: 100, accent: 12, hold: 0 }));
+  let now = 0; sb.nowMs = () => now;
+  sb.hold(1);
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100]);
+  // Ekspresja podczas trzymania: ch1 bend=0x6010, pressure=90, slide=70; ch2 pressure=60, slide=50.
+  sendBytes(sb, [0xD1, 90, 0xB1, 74, 70, 0xE1, 0x10, 0x60]);
+  sendBytes(sb, [0xD2, 60, 0xB2, 74, 50, 0xE2, 0x00, 0x50]);
+  now = 25; sb.tick(); // k0: 60 z ch1 na member idx1
+  eq(midi, [[0x91, 60, 108], [0xE1, 0x10, 0x60], [0xD1, 90], [0xB1, 74, 70]]);
+  midi.length = 0;
+
+  // Realistyczne zwolnienie Osmose: najpierw Pressure/CC74 spadają do 0, potem Note Off.
+  sendBytes(sb, [0xD1, 0, 0xB1, 74, 0, 0xD2, 0, 0xB2, 74, 0]);
+  eq(midi, [[0xD1, 0], [0xB1, 74, 0]], 'żywa ekspresja dociera tylko do brzmiącej nuty (przed Note Off)');
+  midi.length = 0;
+  // ch2 wraca do center przed Note Off — snapshot Bend ma być ostatnim Bendem (center),
+  // a Pressure/CC74 mają pochodzić ze szczytu z czasu trzymania klawisza.
+  sendBytes(sb, [0xE2, 0x00, 0x40, 0x81, 60, 0, 0x82, 64, 0]);
+  eq(midi, [[0xD1, 90], [0xB1, 74, 70]], 'brzmiąca nuta odzyskuje zamrożoną ekspresję po Note Off');
+  midi.length = 0;
+
+  now = 275; sb.tick(); // k1: 64 z zapamiętanego ch2 (Bend center, Pressure 60, CC74 50)
+  const on64 = midi.find(m => (m[0] & 0xF0) === 0x90 && m[1] === 64);
+  assert(on64 && on64[2] === 96, 'velocity pozostaje 96 (indeks 1, bez akcentu)');
+  assert(midi.some(m => m[0] === 0xD2 && m[1] === 60), 'nowa nuta dostaje Pressure 60');
+  assert(midi.some(m => m[0] === 0xB2 && m[1] === 74 && m[2] === 50), 'nowa nuta dostaje CC74 50');
+  assert(!midi.some(m => (m[0] & 0xF0) === 0xE0 && (m[0] & 0x0F) === 2), 'Bend center nie wymaga wysyłki');
+  midi.length = 0;
+
+  now = 525; sb.tick(); // k2: 60 z zapamiętanego ch1 (Bend 0x6010, Pressure 90, CC74 70)
+  const on60 = midi.find(m => (m[0] & 0xF0) === 0x90 && m[1] === 60);
+  assert(on60 && on60[2] === 108, 'nowa nuta 60 nadal ma velocity 108');
+  const ch60 = on60[0] & 0x0F;
+  assert(midi.some(m => m[0] === (0xE0 | ch60) && m[1] === 0x10 && m[2] === 0x60), 'nowa nuta dostaje zapamiętany Bend');
+  assert(midi.some(m => m[0] === (0xD0 | ch60) && m[1] === 90), 'nowa nuta dostaje szczyt Pressure 90');
+  assert(midi.some(m => m[0] === (0xB0 | ch60) && m[1] === 74 && m[2] === 70), 'nowa nuta dostaje szczyt CC74 70');
+  // Czasy Note On/Off nie zależą od Hold: k0 offAt=275, k1 offAt=525, k2 offAt=775.
+  for (now = 529; now <= 800; now += 4) sb.tick();
+  assert(midi.some(m => (m[0] & 0xF0) === 0x80 && m[1] === 60), 'Note Off 60 następuje w normalnym rytmie Gate');
+});
+
+test('Hold + single-channel MPE fallback: latched notes also get frozen expression', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, Object.assign({}, HOLD_PARAMS, { startnotes: 1, targetnotes: 1, agate: 100, arate: 2, accent: 12, hold: 0 }));
+  let now = 0; sb.nowMs = () => now;
+  sb.hold(1);
+  // Jeden kanał (legacy/fallback): ekspresja kanałowa.
+  sendBytes(sb, [0x90, 60, 100]);
+  sendBytes(sb, [0xD0, 80, 0xB0, 74, 45, 0xE0, 0x10, 0x60]);
+  now = 25; sb.tick();
+  eq(midi, [[0x90, 60, 108], [0xE0, 0x10, 0x60], [0xD0, 80], [0xB0, 74, 45]]);
+  midi.length = 0;
+  sendBytes(sb, [0xD0, 0, 0xB0, 74, 0, 0x80, 60, 0]);
+  midi.length = 0;
+  now = 275; sb.tick(); // kolejna nuta 60 z zamrożonego snapshotu, ten sam kanał
+  eq(midi, [
+    [0x80, 60, 0], [0xE0, 0x00, 0x40], [0xD0, 0], [0xB0, 74, 0], // retrigger legacy + reset
+    [0x90, 60, 108], [0xE0, 0x10, 0x60], [0xD0, 80], [0xB0, 74, 45]
+  ]);
+});
+
 // --- 3. Pattern: stepInfo, trace (historia), preview (podglad)
 function round4(v) { return Math.round(v * 10000) / 10000; }
 function lastState(display) { return JSON.parse(display[display.length - 1][1]); }

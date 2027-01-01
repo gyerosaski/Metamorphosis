@@ -633,7 +633,7 @@
     },
     {
       id: 'mpe', title: 'MPE i ekspresja per nuta',
-      text: 'Urządzenie czyta Pitch Bend (14-bit), Channel Pressure, CC 74 (Slide) oraz Poly Aftertouch. Przy nutach z jednego kanału ekspresja trafia kanałowo na kanał wyjściowy i dotyka wszystkich generowanych nut. Przy nutach z co najmniej dwóch kanałów (MPE) każda generowana nuta dostaje własny kanał member, a ekspresja trafia tylko do nut pochodzących z danego klawisza źródłowego. Strefa dolna to master 1 i członkowie 2–16; pojawienie się nut na kanale 1 przełącza na strefę górną (master 16, członkowie 1–15). Kanał master i globalna ekspresja strefy nie są używane, a Pitch Bend jest przekazywany surowo — zakres bend ustaw w instrumencie docelowym. W Live włącz MPE Mode dla kontrolera w Link, Tempo & MIDI, a w instrumencie docelowym obsługę MPE.'
+      text: 'Urządzenie czyta Pitch Bend (14-bit), Channel Pressure, CC 74 (Slide) oraz Poly Aftertouch. Przy nutach z jednego kanału ekspresja trafia kanałowo na kanał wyjściowy i dotyka wszystkich generowanych nut. Przy nutach z co najmniej dwóch kanałów (MPE) każda generowana nuta dostaje własny kanał member, a ekspresja trafia tylko do nut pochodzących z danego klawisza źródłowego. Przy Hold On puszczony klawisz zostawia zapamiętanym nutom snapshot ekspresji: szczyt Pressure i CC 74 z czasu trzymania oraz ostatni Pitch Bend; nowe nuty z tego źródła dostają go po Note On, a brzmiące nuty odzyskują go po zwolnieniu klawisza. Strefa dolna to master 1 i członkowie 2–16; pojawienie się nut na kanale 1 przełącza na strefę górną (master 16, członkowie 1–15). Kanał master i globalna ekspresja strefy nie są używane, a Pitch Bend jest przekazywany surowo — zakres bend ustaw w instrumencie docelowym. W Live włącz MPE Mode dla kontrolera w Link, Tempo & MIDI, a w instrumencie docelowym obsługę MPE.'
     },
     {
       id: 'midi-thru', title: 'MIDI Thru — sterowanie wtyczkami',
@@ -649,7 +649,7 @@
     },
     {
       id: 'hold', title: 'Hold — podtrzymanie akordu',
-      text: 'Z włączonym Hold akord zostaje zapamiętany po puszczeniu klawiszy i arpeggio gra dalej. Gdy żaden klawisz nie jest trzymany, następny klawisz zastępuje akord nowym. Dopóki jakiś klawisz jest fizycznie trzymany, nowe nuty dodają się do akordu, a powtórzone nuty są z niego usuwane. Wyłączenie Hold zwalnia nuty, które nie są trzymane, i zatrzymuje proces, gdy nie ma trzymanych klawiszy.'
+      text: 'Z włączonym Hold akord zostaje zapamiętany po puszczeniu klawiszy i arpeggio gra dalej. Gdy żaden klawisz nie jest trzymany, następny klawisz zastępuje akord nowym. Dopóki jakiś klawisz jest fizycznie trzymany, nowe nuty dodają się do akordu, a powtórzone nuty są z niego usuwane. W MPE zapamiętane nuty dostają zamrożoną ekspresję (szczyt Pressure/CC 74 z czasu trzymania i ostatni Pitch Bend), żeby brzmienia oparte na ciśnieniu nie grały cicho ani krótko. Wyłączenie Hold zwalnia nuty, które nie są trzymane, i zatrzymuje proces, gdy nie ma trzymanych klawiszy.'
     },
     {
       id: 'panic', title: 'Panic — CC 120 / CC 123',
