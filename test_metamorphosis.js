@@ -1081,5 +1081,78 @@ test('MPE held keys: same pitch on two channels are independent; chord pitches s
   eq(sb.heldCount(), 0);
 });
 
+// --- 9. MIDI Thru: komunikaty niekonsumowane przechodza bez zmian
+test('MIDI Thru: unused CCs, Program Change, SysEx and system messages pass unchanged', () => {
+  const { sb, midi } = loadEngine();
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0xB0, 1, 64]);                // CC1 mod wheel
+  eq(midi.pop(), [0xB0, 1, 64]);
+  sendBytes(sb, [0xB2, 20, 5, 21, 6]);         // running status: dwa CC na kanale idx2
+  eq(midi.splice(0), [[0xB2, 20, 5], [0xB2, 21, 6]]);
+  sendBytes(sb, [0xC5, 42]);                   // Program Change
+  eq(midi.pop(), [0xC5, 42]);
+  sendBytes(sb, [0xC5, 43, 44]);               // running status PC
+  eq(midi.splice(0), [[0xC5, 43], [0xC5, 44]]);
+  sendBytes(sb, [0xF0, 0x7D, 1, 2, 3, 0xF7]);  // SysEx (jedno wyjscie: lista bajtow do midiout)
+  eq(midi.pop(), [[0xF0, 0x7D, 1, 2, 3, 0xF7]]);
+  // Realtime przerwany w srodku SysEx: realtime idzie od razu, ramka konczy sie po F7
+  sendBytes(sb, [0xF0, 0x7D, 0xF8, 1, 0xFE, 2, 0xF7]);
+  eq(midi.splice(0), [[0xF8], [0xFE], [[0xF0, 0x7D, 1, 2, 0xF7]]]);
+  // System Common + Tune Request + realtime
+  sendBytes(sb, [0xF2, 0x10, 0x20, 0xF1, 0x05, 0xF3, 0x07, 0xF6, 0xFA]);
+  eq(midi.splice(0), [[0xF2, 0x10, 0x20], [0xF1, 0x05], [0xF3, 0x07], [0xF6], [0xFA]]);
+  eq(sb.heldCount(), 0, 'thru nie dotyka stanu akordu');
+});
+
+test('MIDI Thru: consumed messages never leak to output', () => {
+  const { sb, midi } = loadEngine();
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0xB3, 74, 50]);               // CC74 -> ekspresja (bez aktywnej nuty: cicho)
+  sendBytes(sb, [0xD3, 40]);                   // Channel Pressure
+  sendBytes(sb, [0xE3, 0x00, 0x50]);           // Pitch Bend
+  sendBytes(sb, [0xA3, 60, 30]);               // Poly Aftertouch bez trzymanego klawisza
+  sendBytes(sb, [0x93, 60, 100]);              // Note On -> akord (start procesu)
+  sendBytes(sb, [0x83, 60, 0]);                // Note Off
+  eq(midi, [], 'konsumowane komunikaty nie trafiaja na wyjscie');
+  midi.length = 0;
+  sendBytes(sb, [0xB3, 120, 0]);               // CC120 -> panic (konsumowane)
+  eq(midi, []);
+  sendBytes(sb, [0xB3, 123, 0]);
+  eq(midi, []);
+});
+
+test('MIDI Thru: merged with generated notes and mapped expression (legacy)', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, MPE_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x90, 60, 100, 0xB0, 1, 100]); // Note On (konsumowane) + CC1 (thru)
+  eq(midi.splice(0), [[0xB0, 1, 100]]);
+  fakeNow = 25; sb.tick();                      // k=0: generowana nuta 60 na outCh 0
+  eq(midi.splice(0), [[0x90, 60, 96]]);
+  fakeNow = 30;
+  sendBytes(sb, [0xE0, 0x00, 0x60, 0xB0, 1, 80]); // bend -> mapowana ekspresja; CC1 -> thru
+  eq(midi.splice(0), [[0xE0, 0x00, 0x60], [0xB0, 1, 80]]);
+  fakeNow = 40;
+  sendBytes(sb, [0xB0, 64, 127]);               // CC64 sustain -> thru
+  eq(midi.splice(0), [[0xB0, 64, 127]]);
+});
+
+test('MIDI Thru: MPE mode keeps original channels for control messages', () => {
+  const { sb, midi } = loadEngine();
+  setParams(sb, MPE_PARAMS);
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  sendBytes(sb, [0x91, 60, 100, 0x92, 64, 100]);
+  fakeNow = 25; sb.tick();
+  midi.length = 0; fakeNow = 30;
+  sendBytes(sb, [0xB2, 1, 77, 0xC7, 9, 0xF0, 0x7D, 0x08, 0xF7]);
+  eq(midi.splice(0), [[0xB2, 1, 77], [0xC7, 9], [[0xF0, 0x7D, 0x08, 0xF7]]],
+     'CC/PC/SysEx zachowuja oryginalne kanaly (thru nie jest przemapowywane na kanaly member)');
+  midi.length = 0;
+  sendBytes(sb, [0xB1, 74, 64]);                // CC74 na kanale zrodla -> tylko mapowana ekspresja
+  eq(midi.splice(0), [[0xB1, 74, 64]], 'CC74 bez duplikatu thru');
+  sendBytes(sb, [0xB3, 74, 10]);                // CC74 z kanalu bez zrodla
+  eq(midi.splice(0), [], 'CC74 nie wycieka jako thru');
+});
+
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
 if (failures.length) { failures.forEach(f => console.log(' - ' + f)); process.exit(1); }

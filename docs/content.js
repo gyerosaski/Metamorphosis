@@ -634,6 +634,10 @@
       text: 'Urządzenie czyta Pitch Bend (14-bit), Channel Pressure, CC 74 (Slide) oraz Poly Aftertouch. Przy nutach z jednego kanału ekspresja trafia kanałowo na kanał wyjściowy i dotyka wszystkich generowanych nut. Przy nutach z co najmniej dwóch kanałów (MPE) każda generowana nuta dostaje własny kanał member, a ekspresja trafia tylko do nut pochodzących z danego klawisza źródłowego. Strefa dolna to master 1 i członkowie 2–16; pojawienie się nut na kanale 1 przełącza na strefę górną (master 16, członkowie 1–15). Kanał master i globalna ekspresja strefy nie są używane, a Pitch Bend jest przekazywany surowo — zakres bend ustaw w instrumencie docelowym. W Live włącz MPE Mode dla kontrolera w Link, Tempo & MIDI, a w instrumencie docelowym obsługę MPE.'
     },
     {
+      id: 'midi-thru', title: 'MIDI Thru — sterowanie wtyczkami',
+      text: 'Komunikaty z wejścia, których urządzenie nie zużywa do budowy akordu ani ekspresji, przechodzą na wyjście bez zmian: pozostałe CC (np. CC 1, bank select, RPN/NRPN), Program Change, SysEx, System Common i Realtime, z zachowaniem oryginalnych kanałów. Dzięki temu sterowanie wtyczkami z kontrolera — np. Osmose → Ctrl-e (przeglądanie i zmiana brzmień) — działa również, gdy Metamorphosis stoi przed nimi na ścieżce.'
+    },
+    {
       id: 'chord-change', title: 'Zmiana akordu w trakcie',
       text: 'Gdy akord się zmienia, proces nie resetuje się: nowy akord działa od następnego kroku. Faza, licznik taktów i dryf biegną dalej.'
     },

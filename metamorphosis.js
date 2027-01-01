@@ -1,6 +1,8 @@
 // Metamorphosis — silnik M4L (Max js, ES5)
 // Wejscie: surowe bajty MIDI z [midiin] + komunikaty parametrow z [prepend ...].
 // Wyjscie: outlet 0 = surowe bajty MIDI do [midiout]; outlet 1 = komunikat "state <json>" do jsui.
+// MIDI Thru: komunikaty niekonsumowane przez urzadzenie (pozostale CC, Program Change,
+// SysEx, System Common/Realtime) przechodza na [midiout] bez zmian - m.in. dla Ctrl-e.
 autowatch = 1;
 inlets = 1;
 outlets = 2;
@@ -58,6 +60,8 @@ var previewDirty = true, previewRunning = -1, previewBar = -1;
 
 var midiStatus = 0;
 var midiData = [];
+var sysexActive = false;
+var sysexBuf = [];
 
 // MPE / ekspresja per nuta.
 // inExpr[ch]  = biezaca ekspresja z kanalu wejsciowego (bend 14-bit, pressure, slide CC74).
@@ -186,15 +190,61 @@ function list() {
 
 function processByte(v) {
   v = v & 0xFF;
-  if (v >= 0xF8) return;                        // realtime
+
+  // Realtime (0xF8-0xFF): pojedynczy bajt, moze przychodzic miedzy dowolnymi
+  // komunikatami (takze w srodku SysEx) - przekazujemy bez zmian.
+  if (v >= 0xF8) { sendThru([v]); return; }
+
+  // SysEx (0xF0...0xF7): surowe bajty przekazywane bez zmian; realtime powyzej
+  // nie przerywa ramki.
+  if (sysexActive) {
+    if (v === 0xF7) {
+      sysexBuf.push(v);
+      sysexActive = false;
+      var sx = sysexBuf;
+      sysexBuf = [];
+      sendThru(sx);
+      return;
+    }
+    if (v & 0x80) {
+      // Uszkodzona ramka: nowy status przerywa SysEx (porzucamy niepelne dane).
+      sysexActive = false;
+      sysexBuf = [];
+    } else {
+      sysexBuf.push(v);
+      return;
+    }
+  }
+
   if (v & 0x80) {
-    if (v >= 0xF0) { midiStatus = 0; midiData = []; return; } // system: ignore
+    if (v === 0xF0) {                           // SysEx start
+      sysexActive = true;
+      sysexBuf = [v];
+      midiStatus = 0; midiData = [];
+      return;
+    }
+    if (v >= 0xF1 && v <= 0xF7) {               // System Common / samotne EOX
+      midiStatus = 0; midiData = [];
+      if (v === 0xF6) { sendThru([v]); return; } // Tune Request: bez danych
+      if (v === 0xF1 || v === 0xF2 || v === 0xF3) { midiStatus = v; return; }
+      return;                                    // 0xF4, 0xF5, samotne 0xF7: ignoruj
+    }
     midiStatus = v; midiData = [];
     return;
   }
   if (!midiStatus) return;
   var type = midiStatus & 0xF0;
-  if (type === 0xF0) return;
+  if (type === 0xF0) {
+    // System Common: F1 (1 bajt), F2 (2 bajty), F3 (1 bajt) -> thru bez zmian.
+    var needSys = (midiStatus === 0xF2) ? 2 : 1;
+    midiData.push(v & 0x7F);
+    if (midiData.length < needSys) return;
+    var sysMsg = [midiStatus];
+    for (var s = 0; s < midiData.length; s++) sysMsg.push(midiData[s]);
+    midiStatus = 0; midiData = [];               // System Common kasuje running status
+    sendThru(sysMsg);
+    return;
+  }
   var need = (type === 0xC0 || type === 0xD0) ? 1 : 2;
   midiData.push(v & 0x7F);
   if (midiData.length < need) return;
@@ -211,12 +261,15 @@ function processByte(v) {
   } else if (type === 0xB0) {
     if (d0 === 120 || d0 === 123) panic();      // All Sound Off / All Notes Off
     else if (d0 === 74) setChannelExpr(ch, "slide", d1); // MPE Slide / Timbre
+    else sendThru([midiStatus, d0, d1]);        // pozostale CC: MIDI Thru
+  } else if (type === 0xC0) {                   // Program Change: MIDI Thru
+    sendThru([midiStatus, d0]);
   } else if (type === 0xD0) {                    // Channel Pressure
     setChannelExpr(ch, "pressure", d0);
   } else if (type === 0xE0) {                    // Pitch Bend (LSB, MSB)
     setChannelExpr(ch, "bend", d0 | (d1 << 7));
   }
-  // running status remains for subsequent data bytes
+  // running status remains for subsequent data bytes (channel messages)
 }
 
 function resetInputExpr(ch) {
@@ -1007,6 +1060,16 @@ function sendRaw(bytes) {
   if (!bytes || bytes.length < 2) return;
   if (bytes.length === 3) outlet(0, bytes[0], bytes[1], bytes[2]);
   else outlet(0, bytes[0], bytes[1]);
+}
+
+// MIDI Thru: komunikaty z wejscia, ktorych Metamorphosis nie konsumuje, ida na
+// [midiout] bez zmian (1-3 bajty jako argumenty, dluzsze - np. SysEx - jako lista).
+function sendThru(bytes) {
+  if (!bytes || !bytes.length) return;
+  if (bytes.length === 1) outlet(0, bytes[0]);
+  else if (bytes.length === 2) outlet(0, bytes[0], bytes[1]);
+  else if (bytes.length === 3) outlet(0, bytes[0], bytes[1], bytes[2]);
+  else outlet(0, bytes);
 }
 
 // ------------------------------------------------------------------ display state
