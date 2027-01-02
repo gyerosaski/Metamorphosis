@@ -1,4 +1,4 @@
-// Metamorphosis — read-only v8ui hero (Pattern / Ladder view, Pattern by default).
+// Metamorphosis — read-only v8ui hero (Pattern / Ladder / Groove views, Pattern by default).
 // Draws only the LCD well. Every colour is read from the active Live theme in paint()
 // (max.getcolor("live_...")); fixed values below are fallbacks used outside Live.
 // Colors (all read via max.getcolor in paint()):
@@ -6,8 +6,8 @@
 //   Voice B = live_lcd_control_fg_alt (cyan)
 //   LCD chrome/status (footer Run dot, bar counter) = live_lcd_title (neutral grey),
 //   so the chrome grey never collides with Voice A yellow.
-// Inputs: "state <json>" from the engine, "viewladder"/"viewpattern" from the flat
-// view buttons, and a bang from live.colors on theme changes.
+// Inputs: "state <json>" from the engine, "viewladder"/"viewpattern"/"viewgroove"
+// from the flat view buttons, and a bang from live.colors on theme changes.
 autowatch = 0;
 inlets = 1;
 outlets = 0;
@@ -20,13 +20,14 @@ var HERO_W = 228;
 var HERO_H = 152;
 
 // Active view tab outline: 1 px frame drawn just outside the native live.text
-// rects (device Pattern [16,14,56,18] / Ladder [76,14,56,18] -> local
-// [8,6,56,18] / [68,6,56,18]).
+// rects (device Pattern [16,14,52,18] / Ladder [72,14,50,18] / Groove [126,14,50,18]
+// -> local [8,6,52,18] / [64,6,50,18] / [118,6,50,18]).
 // Buttons are painted above the hero, so the frame sits outside their opaque
 // background and is redrawn for S.view on every paint.
 var VIEW_TABS = {
-  pattern: { x: 8.0, y: 6.0, w: 56.0, h: 18.0 },
-  ladder: { x: 68.0, y: 6.0, w: 56.0, h: 18.0 }
+  pattern: { x: 8.0, y: 6.0, w: 52.0, h: 18.0 },
+  ladder: { x: 64.0, y: 6.0, w: 50.0, h: 18.0 },
+  groove: { x: 118.0, y: 6.0, w: 50.0, h: 18.0 }
 };
 // Shared empty-state baseline: identical in Pattern and Ladder so the placeholder
 // never jumps vertically when switching views.
@@ -53,7 +54,8 @@ var S = {
   aShape: "Up", bShape: "UpDown", aOffset: 0, bOffset: 0, bOffsetStatic: 0,
   aLast: -1, bLast: -1, aNote: -1, bNote: -1,
   bpm: 120, beatsPerBar: 4,
-  view: "pattern", lad: [], cyc: null, tr: { a: [], b: [] }, pv: { a: [], b: [] }
+  view: "pattern", lad: [], cyc: null, tr: { a: [], b: [] }, pv: { a: [], b: [] },
+  groove: null
 };
 
 // Last non-zero ladder length seen while the process runs: keeps the ladder
@@ -413,6 +415,75 @@ function drawPatternBody() {
   if (running) drawPatternPlayhead(beatNow, xStart, xEnd, xOf, T, B);
 }
 
+// ------------------------------------------------------------------ Groove view
+// Neutral timing-deviation graph of the selected template over its loop: each
+// native slot is a vertical stem from the zero line (later = up, earlier = down),
+// scaled automatically to the template's largest displacement at the current
+// Amount. Bar lines, optional velocity-profile dots and a loop playhead are drawn
+// with neutral LCD greys (groove is global, not a voice).
+var GRV = { x0: 12.0, x1: 216.0, top: 40.0, bottom: 122.0 };
+
+function drawGrooveBody() {
+  var g = S.groove;
+  if (!g || !g.on || !g.offsets || !g.offsets.length) {
+    drawEmptyMessage("Groove off");
+    return;
+  }
+  var x0 = GRV.x0, x1 = GRV.x1, T = GRV.top, B = GRV.bottom;
+  var plotW = x1 - x0, midY = (T + B) / 2.0, halfH = (B - T) / 2.0 - 5.0;
+  var offsets = g.offsets;
+  var n = offsets.length;
+  var loopBeats = Number(g.loopBeats) || 16;
+  var amount = (Number(g.amount) !== undefined ? Number(g.amount) : 100) / 100.0;
+  var scale = 1000.0; // stored in thousandths of a beat
+  var maxAbs = 0;
+  for (var i = 0; i < n; i++) {
+    var d = Math.abs(Number(offsets[i]) / scale * amount);
+    if (d > maxAbs) maxAbs = d;
+  }
+  var norm = Math.max(0.02, maxAbs * 1.12); // beats at full half-height
+  var bpb = Number(S.beatsPerBar);
+  if (!(bpb > 0)) bpb = 4;
+  // Bar gridlines over the loop (every bar boundary in beats; loop edge closes).
+  var lastBar = Math.floor(loopBeats / bpb + 1e-6);
+  for (var b = 0; b <= lastBar; b++) {
+    var gx = x0 + ((b * bpb) / loopBeats) * plotW;
+    line(gx, T, gx, B, b === 0 ? COL.gridBeat : COL.gridBar, 1.0);
+  }
+  line(x1, T, x1, B, COL.gridBeat, 1.0);
+  // Zero line.
+  line(x0, midY, x1, midY, COL.edge, 1.0);
+  // Timing stems + dots.
+  var step = plotW / n;
+  var vels = g.velocities;
+  for (var s = 0; s < n; s++) {
+    var offBeat = Number(offsets[s]) / scale * amount;
+    var y = midY - (offBeat / norm) * halfH;
+    if (y < T + 2) y = T + 2;
+    if (y > B - 2) y = B - 2;
+    var x = x0 + (s + 0.5) * step;
+    var delayed = offBeat >= 0;
+    var stemCol = delayed ? rgba(COL.title, 0.72) : rgba(COL.muted, 0.72);
+    if (Math.abs(offBeat) > 0.0005) line(x, midY, x, y, stemCol, 1.0);
+    var vf = 1.0;
+    if (vels && vels.length === n) vf = Number(vels[s]) / 1000.0;
+    var r = 1.15;
+    if (vels) r = Math.max(0.8, Math.min(2.1, 1.15 + (vf - 1.0) * 1.6));
+    mgraphics.new_path();
+    mgraphics.arc(x, y, r, 0, Math.PI * 2.0);
+    setColor(delayed ? COL.title : COL.muted);
+    mgraphics.fill();
+  }
+  // Loop playhead.
+  if (S.running) {
+    var beatNow = Number(S.beat) || 0;
+    var phase = beatNow % loopBeats;
+    if (phase < 0) phase += loopBeats;
+    var px = x0 + (phase / loopBeats) * plotW;
+    line(px, T - 1.5, px, B + 1.5, rgba(COL.title, 0.88), 1.4);
+  }
+}
+
 // ------------------------------------------------------------------ footer
 function drawFooter() {
   line(10.0, RULE_Y, HERO_W - 10.0, RULE_Y, COL.edge, 1.0);
@@ -437,6 +508,7 @@ function paint() {
   drawWell();
   drawHeader();
   if (S.view === "pattern") drawPatternBody();
+  else if (S.view === "groove") drawGrooveBody();
   else drawLadderBody();
   drawFooter();
 }
@@ -456,13 +528,15 @@ function state(s) { handleState(s); }
 function msg_state(s) { handleState(s); }
 
 function setView(v) {
-  S.view = (v === "pattern") ? "pattern" : "ladder";
+  S.view = (v === "pattern") ? "pattern" : ((v === "groove") ? "groove" : "ladder");
   mgraphics.redraw();
 }
 function viewladder() { setView("ladder"); }
 function viewpattern() { setView("pattern"); }
+function viewgroove() { setView("groove"); }
 function msg_viewladder() { setView("ladder"); }
 function msg_viewpattern() { setView("pattern"); }
+function msg_viewgroove() { setView("groove"); }
 
 function bang() { mgraphics.redraw(); }
 function loadbang() { mgraphics.redraw(); }

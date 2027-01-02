@@ -1,0 +1,48 @@
+{
+  "pack": "Grooves From Mars",
+  "attribution": "Grooves From Mars by Samples From Mars (extracted timing and velocity profiles only)",
+  "source_root": "D:/studio/grooves/Grooves From Mars/Ableton",
+  "templates": [
+    {"id": "mpc1-16", "label": "MPC-1 16 Human", "category": "straight", "source": "MPC-1/MPC-1 16.agr", "base": 0.25},
+    {"id": "rz1-16-straight", "label": "RZ-1 16 Straight", "category": "straight", "source": "RZ-1/RZ-1 16.agr", "base": 0.25},
+
+    {"id": "909-16-shuffle-3", "label": "909 16 Shuffle 3", "category": "swing16", "source": "TR-909/TR-909 16 Swing 03.agr", "base": 0.25},
+    {"id": "909-16-shuffle-5", "label": "909 16 Shuffle 5", "category": "swing16", "source": "TR-909/TR-909 16 Swing 05.agr", "base": 0.25},
+    {"id": "mpc3000-16-swing-54", "label": "MPC3000 16 Swing 54", "category": "swing16", "source": "MPC3000/MPC3000 16 Swing 54.agr", "base": 0.25},
+    {"id": "mpc3000-16-swing-60", "label": "MPC3000 16 Swing 60", "category": "swing16", "source": "MPC3000/MPC3000 16 Swing 60.agr", "base": 0.25},
+    {"id": "mpc3000-16-swing-66", "label": "MPC3000 16 Swing 66", "category": "swing16", "source": "MPC3000/MPC3000 16 Swing 66.agr", "base": 0.25},
+    {"id": "sp1200-16-swing-58", "label": "SP 1200 16 Swing 58", "category": "swing16", "source": "SP 1200/SP 1200 16 Swing 58.agr", "base": 0.25},
+    {"id": "sp1200-16-swing-67", "label": "SP 1200 16 Swing 67", "category": "swing16", "source": "SP 1200/SP 1200 16 Swing 67.agr", "base": 0.25},
+    {"id": "linndrum-16-swing-c", "label": "LinnDrum 16 Swing C", "category": "swing16", "source": "LinnDrum/Grooves/LinnDrum 16 Swing C.agr", "base": 0.25},
+    {"id": "linndrum-16-swing-e", "label": "LinnDrum 16 Swing E", "category": "swing16", "source": "LinnDrum/Grooves/LinnDrum 16 Swing E.agr", "base": 0.25},
+    {"id": "r8-16-swing-02", "label": "R8 16 Swing 02", "category": "swing16", "source": "R8/Grooves/R8 16 Swing 02.agr", "base": 0.25},
+    {"id": "digitakt-16-swing-70", "label": "Digitakt 16 Swing 70", "category": "swing16", "source": "Digitakt/Digitakt 16 Swing 70.agr", "base": 0.25},
+    {"id": "tempest-16-swing-66", "label": "Tempest 16 Swing 66", "category": "swing16", "source": "Tempest/Tempest 16 Swing 66.agr", "base": 0.25},
+
+    {"id": "linndrum-8-swing-b", "label": "LinnDrum 8 Swing B", "category": "swing8", "source": "LinnDrum/Grooves/LinnDrum 8 Swing B.agr", "base": 0.5},
+    {"id": "linndrum-8-swing-d", "label": "LinnDrum 8 Swing D", "category": "swing8", "source": "LinnDrum/Grooves/LinnDrum 8 Swing D.agr", "base": 0.5},
+    {"id": "linndrum-8-swing-f", "label": "LinnDrum 8 Swing F", "category": "swing8", "source": "LinnDrum/Grooves/LinnDrum 8 Swing F.agr", "base": 0.5},
+    {"id": "drumulator-8-swing-67", "label": "Drumulator 8 Swing 67", "category": "swing8", "source": "Drumulator/Drumulator 8 Swing 67.agr", "base": 0.5},
+
+    {"id": "mpc3000-16t", "label": "MPC3000 16T", "category": "triplet", "source": "MPC3000/MPC3000 16T.agr", "base": 0.25},
+    {"id": "mpc3000-8t", "label": "MPC3000 8T", "category": "triplet", "source": "MPC3000/MPC3000 8T.agr", "base": 0.5},
+    {"id": "r8-16t", "label": "R8 16T", "category": "triplet", "source": "R8/Grooves/R8 16T.agr", "base": 0.25},
+    {"id": "r8-8t-swing-02", "label": "R8 8T Swing 02", "category": "triplet", "source": "R8/Grooves/R8 8T Swing 02.agr", "base": 0.5},
+    {"id": "909-16t", "label": "909 16T", "category": "triplet", "source": "TR-909/TR-909 16T.agr", "base": 0.25},
+
+    {"id": "r8-4ths-16-10", "label": "R8 4ths 16 10", "category": "pattern", "source": "R8/Patterns/R8 4ths 16 10.agr", "base": 0.25},
+    {"id": "r8-4ths-16-13", "label": "R8 4ths 16 13", "category": "pattern", "source": "R8/Patterns/R8 4ths 16 13.agr", "base": 0.25},
+    {"id": "r8-4ths-16-17", "label": "R8 4ths 16 17", "category": "pattern", "source": "R8/Patterns/R8 4ths 16 17.agr", "base": 0.25},
+    {"id": "r8-8ths-16-02", "label": "R8 8ths 16 02", "category": "pattern", "source": "R8/Patterns/R8 8ths 16 02.agr", "base": 0.25},
+    {"id": "r8-12ths-8t-01", "label": "R8 12ths 8T 01", "category": "pattern", "source": "R8/Patterns/R8 12ths 8T 01.agr", "base": 0.25},
+    {"id": "linndrum-swing-b-16-32t", "label": "LinnDrum Swing B 16+32T", "category": "pattern", "source": "LinnDrum/Patterns/LinnDrum Swing B 16 + 32T.agr", "base": 0.25},
+    {"id": "linndrum-8t-swing-b", "label": "LinnDrum 8T + Swing B", "category": "pattern", "source": "LinnDrum/Patterns/LinnDrum 8T + Swing B.agr", "base": 0.25},
+
+    {"id": "cr78-16-vel-01", "label": "CR-78 16 Vel 01", "category": "velocity", "source": "CR-78/Grooves/CR-78 16 Velocity 01.agr", "base": 0.25},
+    {"id": "cr78-16-vel-03", "label": "CR-78 16 Vel 03", "category": "velocity", "source": "CR-78/Grooves/CR-78 16 Velocity 03.agr", "base": 0.25},
+    {"id": "cr78-16-vel-06", "label": "CR-78 16 Vel 06", "category": "velocity", "source": "CR-78/Grooves/CR-78 16 Velocity 06.agr", "base": 0.25},
+    {"id": "cr78-16-vel-09", "label": "CR-78 16 Vel 09", "category": "velocity", "source": "CR-78/Grooves/CR-78 16 Velocity 09.agr", "base": 0.25},
+    {"id": "cr78-16-vel-12", "label": "CR-78 16 Vel 12", "category": "velocity", "source": "CR-78/Grooves/CR-78 16 Velocity 12.agr", "base": 0.25},
+    {"id": "cr78-16-vel-14", "label": "CR-78 16 Vel 14", "category": "velocity", "source": "CR-78/Grooves/CR-78 16 Velocity 14.agr", "base": 0.25}
+  ]
+}

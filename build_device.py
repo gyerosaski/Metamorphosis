@@ -40,6 +40,11 @@ BASE_RATE_OPTIONS = ["1/32", "1/16", "1/8", "1/4", "1/2"]
 RATE_MODE_OPTIONS = ["Straight", "Triplet", "Dotted"]
 SHAPE_OPTIONS = ["Up", "Down", "UpDown", "DownUp", "OutIn", "InOut",
                  "Trill", "Wave", "Rock", "Pedal", "Fifth", "Block"]
+GROOVE_BASE_OPTIONS = ["Auto", "1/4", "1/8", "1/16", "1/32"]
+# Groove menu labels come from the curated manifest; generated data must match.
+_GROOVE_MANIFEST = json.loads((HERE / "grooves_manifest.json").read_text(encoding="utf-8"))
+GROOVE_OPTIONS = ["Off"] + [t["label"] for t in _GROOVE_MANIFEST["templates"]]
+assert len(GROOVE_OPTIONS) == 37, "expected Off + 36 curated Grooves From Mars templates"
 
 # Dynamic Live theme accents (fallbacks match the Default theme LCD colours).
 # Voice A is Live's yellow/orange LCD accent (live_lcd_control_fg); Voice B is
@@ -154,6 +159,30 @@ ANNOTATIONS = {
         "Podtrzymanie akordu",
         "Włącza podtrzymanie: po puszczeniu klawiszy arpeggio gra dalej zapamiętany akord. Kolejny klawisz po puszczeniu wszystkich nut zastępuje akord, a gdy trzymasz jakiś klawisz, nowe nuty dodają się, a powtórzone usuwają.",
     ),
+    "groove": (
+        "Wybór szablonu groove'u",
+        "Wybiera szablon rytmiczny z biblioteki Grooves From Mars albo Off. Szablon przesuwa czasy nut i może modyfikować velocity; działa globalnie na oba głosy.",
+    ),
+    "grooveamount": (
+        "Siła groove'u",
+        "Skaluje odchyłki czasowe, random i velocity z szablonu: 0% wyłącza efekt, 100% gra go w pełni, a wartości do 200% mocniej przesuwają nuty.",
+    ),
+    "groovequantize": (
+        "Kwantyzacja przed groove'em",
+        "Ściąga nuty do najbliższego slotu siatki Base, zanim zadziała szablon: 0% zostawia oryginalny rytm, a 100% całkowicie kwantyzuje do wybranej siatki.",
+    ),
+    "groovevelocity": (
+        "Wpływ velocity szablonu",
+        "Określa, jak mocno profil velocity szablonu zmienia głośność nut: wartości dodatnie wzmacniają akcenty, ujemne je odwracają, a 0% wyłącza wpływ.",
+    ),
+    "grooverandom": (
+        "Humanizacja rytmu",
+        "Dodaje deterministyczne losowe odchylenie czasowe każdemu krokowi, do połowy kroku Base przy 100%. Wartość 0% gra idealnie równo, a podgląd zgadza się z playbackiem.",
+    ),
+    "groovebase": (
+        "Siatka odniesienia groove'u",
+        "Wybiera siatkę, względem której liczony jest szablon i kwantyzacja: Auto używa naturalnej siatki szablonu (1/8 lub 1/16), a pozostałe opcje wymuszają 1/4, 1/8, 1/16 lub 1/32.",
+    ),
 }
 
 # Info View dla płaskich, nieparametrycznych przycisków widoku hero (live.text).
@@ -165,6 +194,10 @@ VIEW_ANNOTATIONS = {
     "viewpattern": (
         "Widok przebiegu",
         "Przełącza panel na przebieg generowanych nut w czasie: historię i podgląd kroków głosów A i B, wysokości i długości nut, aktywne stopnie procesu oraz offset głosu B wraz z dryfem.",
+    ),
+    "viewgroove": (
+        "Widok groove'u",
+        "Przełącza panel na kontrolki groove'u i wykres odchyłek czasowych wybranego szablonu z podglądem pętli i playheadem.",
     ),
 }
 
@@ -235,10 +268,43 @@ TOGGLE_SPECS = [
     ("bon", "bon", "B On", "B On", 1, [273.0, ROW_Y[2] + 16.0, TOGGLE, TOGGLE], "B"),
 ]
 
+# Groove page (shown when the Groove LCD tab is active). Parameters are appended
+# after Hold (orders 23..28) so the original 23 indices stay stable.
+# Top band: Groove menu (248..588) + Base tab (603..753). Bottom: four 55x58
+# dials spread across the full 505 px surface with equal 95 px gaps.
+GROOVE_DIAL_SPECS = [
+    ("grooveamount", "grooveamount", "Groove Amount", "Amount", 0, 200, 100,
+     [248.0, 94.0, 55.0, 58.0], "N", 5),
+    ("groovequantize", "groovequantize", "Groove Quantize", "Quantize", 0, 100, 0,
+     [398.0, 94.0, 55.0, 58.0], "N", 5),
+    ("groovevelocity", "groovevelocity", "Groove Velocity", "Velocity", -100, 100, 0,
+     [548.0, 94.0, 55.0, 58.0], "N", 5),
+    ("grooverandom", "grooverandom", "Groove Random", "Random", 0, 100, 0,
+     [698.0, 94.0, 55.0, 58.0], "N", 5),
+]
+GROOVE_MENU_SPECS = [
+    ("groove", "groove", "Groove", "Groove", GROOVE_OPTIONS, 0,
+     [248.0, 30.0, 340.0, 22.0], "N"),
+]
+GROOVE_TAB_SPECS = [
+    ("groovebase", "groovebase", "Groove Base", "Base", GROOVE_BASE_OPTIONS, 0,
+     [603.0, 30.0, 150.0, 22.0], "N"),
+]
+GROOVE_CAPTIONS = [
+    ("cap_groove", "Groove", [248.0, 12.0, 340.0, 15.0], 9.0, MONO_FONT),
+    ("cap_groove_base", "Base", [603.0, 12.0, 150.0, 14.0], 9.0, MONO_FONT),
+]
+GROOVE_SEPARATOR = ("sep_groove_mid", [248.0, 70.0, 505.0, 1.0])
+
 # Performance latch (stock Arpeggiator presentation): rectangular display button
-# in the LCD header, right of Pattern/Ladder. It is the 23rd Live parameter and
-# uses neutral LCD greys only, so it never collides with Voice A/B colour codes.
-HOLD_RECT = [164.0, 14.0, 64.0, 18.0]
+# in the LCD header, right of the three view tabs (Pattern/Ladder/Groove).
+# It is the 23rd Live parameter and uses neutral LCD greys only.
+HOLD_RECT = [180.0, 14.0, 48.0, 18.0]
+VIEW_RECTS = {
+    "view_pattern": [16.0, 14.0, 52.0, 18.0],
+    "view_ladder": [72.0, 14.0, 50.0, 18.0],
+    "view_groove": [126.0, 14.0, 50.0, 18.0],
+}
 
 # One caption per control/group (English, native live.comment, theme text color).
 # Top row has no captions. Voice rows: A/B is the first item in the row (10 px),
@@ -345,7 +411,7 @@ class Patcher:
             box["textoncolor"] = list(LCD_BG_FALLBACK)
             sa["textoncolor"] = {"expression": "themecolor." + LCD_BG_TOKEN}
 
-    def live_dial(self, spec, order):
+    def live_dial(self, spec, order, hidden=False):
         key, jsname, longname, shortname, mn, mx, init, rect, accent, unitstyle = spec
         title, body = ANNOTATIONS[jsname]
         did = self._id("dial")
@@ -368,6 +434,8 @@ class Patcher:
             },
             "varname": "param_" + key,
         }
+        if hidden:
+            b["hidden"] = 1
         self._accent(b, accent)
         self.add_box(b)
         pre = self.prepend(jsname)
@@ -375,7 +443,7 @@ class Patcher:
         self.connect(pre, 0, "engine_js", 0)
         return did
 
-    def live_menu(self, spec, order):
+    def live_menu(self, spec, order, hidden=False):
         key, jsname, longname, shortname, enum, init, rect, accent = spec
         title, body = ANNOTATIONS[jsname]
         mid = self._id("menu")
@@ -399,6 +467,8 @@ class Patcher:
             },
             "varname": "param_" + key,
         }
+        if hidden:
+            b["hidden"] = 1
         self._accent(b, accent)
         self.add_box(b)
         pre = self.prepend(jsname)
@@ -406,7 +476,7 @@ class Patcher:
         self.connect(pre, 0, "engine_js", 0)
         return mid
 
-    def live_tab(self, spec, order):
+    def live_tab(self, spec, order, hidden=False):
         key, jsname, longname, shortname, enum, init, rect, accent = spec
         title, body = ANNOTATIONS[jsname]
         tid = self._id("tab")
@@ -437,6 +507,8 @@ class Patcher:
             "spacing_y": 0.0,
             "varname": "param_" + key,
         }
+        if hidden:
+            b["hidden"] = 1
         self._accent(b, accent)
         self.add_box(b)
         pre = self.prepend(jsname)
@@ -444,7 +516,7 @@ class Patcher:
         self.connect(pre, 0, "engine_js", 0)
         return tid
 
-    def live_toggle(self, spec, order):
+    def live_toggle(self, spec, order, hidden=False):
         key, jsname, longname, shortname, init, rect, accent = spec
         title, body = ANNOTATIONS[jsname]
         tid = self._id("toggle")
@@ -466,6 +538,8 @@ class Patcher:
             },
             "varname": "param_" + key,
         }
+        if hidden:
+            b["hidden"] = 1
         self._accent(b, accent)
         self.add_box(b)
         pre = self.prepend(jsname)
@@ -526,7 +600,7 @@ class Patcher:
         self.connect(pre, 0, "engine_js", 0)
         return hid
 
-    def live_comment(self, cid, text, rect, fontsize, fontname):
+    def live_comment(self, cid, text, rect, fontsize, fontname, hidden=False):
         b = {
             "fontname": fontname,
             "fontsize": float(fontsize),
@@ -546,6 +620,8 @@ class Patcher:
             "textjustification": 0,
             "varname": cid,
         }
+        if hidden:
+            b["hidden"] = 1
         self.add_box(b)
         return cid
 
@@ -559,8 +635,9 @@ class Patcher:
         title, body = VIEW_ANNOTATIONS[annotation_key]
         # UI-only radio tab: live.text needs parameter_enable=1 for its on-state to
         # update from messages (verified in Live 12.4.17), but Parameter Visibility
-        # Hidden (parameter_invisible inside valueof) keeps it out of Live's 23 params.
+        # Hidden (parameter_invisible inside valueof) keeps it out of Live's 29 params.
         is_pattern = (bid == "view_pattern")
+        view_order = {"view_pattern": 29, "view_ladder": 30, "view_groove": 31}[bid]
         sa = {
             "valueof": {
                 "parameter_longname": "View " + text,
@@ -570,7 +647,7 @@ class Patcher:
                 "parameter_mmax": 1.0,
                 "parameter_initial_enable": 1,
                 "parameter_initial": [1 if is_pattern else 0],
-                "parameter_order": 23 if is_pattern else 24,
+                "parameter_order": view_order,
                 "parameter_modmode": 0,
                 "parameter_unitstyle": 0.0,
                 "parameter_enum": ["Off", "On"],
@@ -619,7 +696,7 @@ class Patcher:
         self.add_box(b)
         return bid
 
-    def live_line(self, lid, rect, orientation, token, fallback, border=1.0):
+    def live_line(self, lid, rect, orientation, token, fallback, border=1.0, hidden=False):
         """Native theme-aware visual separator (live.line with dynamic linecolor)."""
         b = {
             "border": float(border),
@@ -639,6 +716,8 @@ class Patcher:
             },
             "varname": lid,
         }
+        if hidden:
+            b["hidden"] = 1
         self.add_box(b)
         return lid
 
@@ -672,18 +751,23 @@ def build() -> dict:
 
     # 2) Hidden helpers.
     midiin = p.newobj("midiin", [20.0, 220.0, 70.0, 20.0], 0, 1, [""], "midiin_obj")
-    engine = p.newobj("js metamorphosis.js", [120.0, 220.0, 200.0, 20.0], 1, 2, ["", ""], "engine_js")
+    engine = p.newobj("js metamorphosis.js", [120.0, 220.0, 200.0, 20.0], 1, 3, ["", "", ""], "engine_js")
     midiout = p.newobj("midiout", [360.0, 220.0, 70.0, 20.0], 1, 0, [], "midiout_obj")
+    ui_vis = p.newobj("thispatcher", [120.0, 300.0, 90.0, 20.0], 1, 1, [""], "ui_visibility")
     thisdev = p.newobj("live.thisdevice", [20.0, 260.0, 110.0, 20.0], 0, 3, ["bang", "int", "int"], "thisdev_obj")
     livecolors = p.newobj("live.colors", [150.0, 260.0, 90.0, 20.0], 1, 2, ["", "bang"], "livecolors_obj")
     p.connect(midiin, 0, engine, 0)
     p.connect(thisdev, 0, engine, 0)
     p.connect(engine, 0, midiout, 0)
     p.connect(engine, 1, hero, 0)
+    # Engine outlet 2 drives script hide/show on thispatcher: Pattern/Ladder show
+    # the arpeggio controls, Groove shows the groove controls (same 761x168 panel).
+    p.connect(engine, 2, ui_vis, 0)
     p.connect(livecolors, 1, hero, 0)
 
-    # 3) Controls in Live parameter order (23 parameters; Hold appended last so
-    # existing automation/LOM parameter indices stay stable).
+    # 3) Controls in Live parameter order (29 parameters; Hold stays 23rd, the six
+    # groove parameters are appended 24th-29th so existing automation/LOM indices
+    # stay stable). Groove-only boxes start hidden (Pattern view is the default).
     ordered_controls = [
         ("dial", DIAL_SPECS[0]), ("dial", DIAL_SPECS[1]), ("dial", DIAL_SPECS[2]),
         ("dial", DIAL_SPECS[3]), ("dial", DIAL_SPECS[4]), ("dial", DIAL_SPECS[5]),
@@ -693,6 +777,10 @@ def build() -> dict:
         ("tab", TAB_SPECS[1]), ("menu", MENU_SPECS[3]), ("dial", DIAL_SPECS[9]),
         ("dial", DIAL_SPECS[10]), ("dial", DIAL_SPECS[11]), ("dial", DIAL_SPECS[12]),
         ("dial", DIAL_SPECS[13]), ("hold", None),
+        ("gmenu", GROOVE_MENU_SPECS[0]),
+        ("gdial", GROOVE_DIAL_SPECS[0]), ("gdial", GROOVE_DIAL_SPECS[1]),
+        ("gdial", GROOVE_DIAL_SPECS[2]), ("gdial", GROOVE_DIAL_SPECS[3]),
+        ("gtab", GROOVE_TAB_SPECS[0]),
     ]
     for order, (kind, spec) in enumerate(ordered_controls):
         if kind == "dial":
@@ -705,12 +793,20 @@ def build() -> dict:
             p.live_toggle(spec, order)
         elif kind == "hold":
             p.live_hold_button(order)
+        elif kind == "gdial":
+            p.live_dial(spec, order, hidden=True)
+        elif kind == "gmenu":
+            p.live_menu(spec, order, hidden=True)
+        elif kind == "gtab":
+            p.live_tab(spec, order, hidden=True)
         else:
             raise AssertionError("unknown control kind: %r" % (kind,))
 
     # 4) Captions (single label per control/group, horizontal next to menus/tabs/toggles).
     for cid, text, rect, fontsize, fontname in CAPTIONS:
         p.live_comment(cid, text, rect, fontsize, fontname)
+    for cid, text, rect, fontsize, fontname in GROOVE_CAPTIONS:
+        p.live_comment(cid, text, rect, fontsize, fontname, hidden=True)
 
     # 4b) Visual separators for the two voice sections:
     #     - neutral horizontal rules are centred in each 5 px row gap
@@ -738,49 +834,71 @@ def build() -> dict:
                 ACCENTS["A"][0], ACCENTS["A"][1], 2.0)
     p.live_line("bar_voice_b", [241.0, 113.0, 2.0, 45.0], 0,
                 "live_lcd_control_fg_alt", ACCENTS["B"][1], 2.0)
+    # Groove page separator (groove-only, hidden in Pattern/Ladder views).
+    p.live_line(GROOVE_SEPARATOR[0], GROOVE_SEPARATOR[1], 1,
+                "live_surface_frame", [0.30, 0.30, 0.30, 1.0], 1.0, hidden=True)
 
-    # 5) Flat, non-parameter Pattern / Ladder radio tabs in the hero header.
+    # 5) Flat, non-parameter Pattern / Ladder / Groove radio tabs in the hero header.
     #    They are live.text toggles (mode 1): the active one turns its label to
     #    the neutral bright LCD title and gets a hero-drawn frame; the inactive
     #    one stays dim neutral. Clicking the active tab again restores its
     #    on-state instead of leaving both tabs off. Pattern is left and default.
-    p.view_button("view_pattern", "Pattern", [16.0, 14.0, 56.0, 18.0], "viewpattern")
-    p.view_button("view_ladder", "Ladder", [76.0, 14.0, 56.0, 18.0], "viewladder")
-    prep_ladder = p.prepend("viewladder")
-    prep_pattern = p.prepend("viewpattern")
-    sel_ladder = p.newobj("select 0 1", [640.0, 640.0, 90.0, 20.0], 1, 2, ["", ""], "sel_view_ladder")
-    sel_pattern = p.newobj("select 0 1", [740.0, 640.0, 90.0, 20.0], 1, 2, ["", ""], "sel_view_pattern")
-    msg_ladder_restore = p.message("set 1", fid="msg_view_ladder_restore")
-    msg_ladder_other_off = p.message("set 0", fid="msg_view_pattern_off")
-    msg_pattern_restore = p.message("set 1", fid="msg_view_pattern_restore")
-    msg_pattern_other_off = p.message("set 0", fid="msg_view_ladder_off")
-    msg_init_pattern = p.message("set 1", fid="msg_init_view_pattern")
-    msg_init_ladder = p.message("set 0", fid="msg_init_view_ladder")
-    # Ladder tab: off (clicked active tab) -> restore on; on -> turn Pattern off + viewladder.
-    p.connect("view_ladder", 0, sel_ladder, 0)
-    p.connect(sel_ladder, 0, msg_ladder_restore, 0)
-    p.connect(msg_ladder_restore, 0, "view_ladder", 0)
-    p.connect(sel_ladder, 1, msg_ladder_other_off, 0)
-    p.connect(msg_ladder_other_off, 0, "view_pattern", 0)
-    p.connect(sel_ladder, 1, prep_ladder, 0)
-    # Pattern tab: off -> restore on; on -> turn Ladder off + viewpattern.
-    p.connect("view_pattern", 0, sel_pattern, 0)
-    p.connect(sel_pattern, 0, msg_pattern_restore, 0)
-    p.connect(msg_pattern_restore, 0, "view_pattern", 0)
-    p.connect(sel_pattern, 1, msg_pattern_other_off, 0)
-    p.connect(msg_pattern_other_off, 0, "view_ladder", 0)
-    p.connect(sel_pattern, 1, prep_pattern, 0)
-    p.connect(prep_ladder, 0, hero, 0)
-    p.connect(prep_pattern, 0, hero, 0)
-    # Initial radio state on device load: Pattern on (bright label + frame), Ladder off.
-    # live.thisdevice bang -> delay 30 waits until the live.text boxes/colours exist
-    # (loadbang does not fire in an M4L device; verified in Live 12.4.17).
+    view_defs = [
+        ("pattern", "view_pattern", "Pattern", "viewpattern", VIEW_RECTS["view_pattern"], 1),
+        ("ladder", "view_ladder", "Ladder", "viewladder", VIEW_RECTS["view_ladder"], 0),
+        ("groove", "view_groove", "Groove", "viewgroove", VIEW_RECTS["view_groove"], 0),
+    ]
+    for short, bid, text, cmd, rect, _init in view_defs:
+        p.view_button(bid, text, rect, cmd)
+    # 3-way radio logic: clicking an inactive tab turns the other two off and sends
+    # view<name> to hero + engine; clicking the active tab restores its on-state.
+    init_msgs = {}
+    for short, bid, text, cmd, rect, init_val in view_defs:
+        prep_id = "prep_view_" + short
+        prep = p.newobj("prepend " + cmd, [20.0 + len(short) * 160.0, 700.0, 120.0, 20.0], 1, 1, [""], prep_id)
+        sel = p.newobj("select 0 1", [640.0, 640.0 + len(short) * 26.0, 90.0, 20.0], 1, 2, ["", ""],
+                       "sel_view_" + short)
+        restore = p.message("set 1", fid="msg_view_" + short + "_restore")
+        p.connect(bid, 0, sel, 0)
+        p.connect(sel, 0, restore, 0)
+        p.connect(restore, 0, bid, 0)
+        p.connect(sel, 1, prep, 0)
+        p.connect(prep, 0, hero, 0)
+        p.connect(prep, 0, "engine_js", 0)
+        for o_short, o_bid, _ot, _oc, _or, _oi in view_defs:
+            if o_short == short:
+                continue
+            off_msg = p.message("set 0", fid="msg_view_" + o_short + "_off_by_" + short)
+            p.connect(sel, 1, off_msg, 0)
+            p.connect(off_msg, 0, o_bid, 0)
+        init_msgs[short] = p.message("set %d" % init_val, fid="msg_init_view_" + short)
+    # Initial radio state on device load: Pattern on (bright label + frame), Ladder
+    # and Groove off. live.thisdevice bang -> delay 30 waits until the live.text
+    # boxes/colours exist (loadbang does not fire in a M4L device; verified in Live 12.4.17).
     init_delay = p.newobj("delay 30", [1180.0, 630.0, 70.0, 20.0], 1, 1, [""], "view_init_delay")
     p.connect(thisdev, 0, init_delay, 0)
-    p.connect(init_delay, 0, msg_init_pattern, 0)
-    p.connect(init_delay, 0, msg_init_ladder, 0)
-    p.connect(msg_init_pattern, 0, "view_pattern", 0)
-    p.connect(msg_init_ladder, 0, "view_ladder", 0)
+    for short, bid, _text, _cmd, _rect, _init in view_defs:
+        p.connect(init_delay, 0, init_msgs[short], 0)
+        p.connect(init_msgs[short], 0, bid, 0)
+
+    # 5b) Direct patcher-side visibility (independent of engine JS):
+    # one comma-separated message box per page sends script show/hide for every
+    # box varname to thispatcher. prep_view_* drives both hero/engine and this.
+    arp_names = ARP_CONTROL_VARS + ARP_CAPTION_IDS + ARP_LINE_IDS
+    groove_names = GROOVE_CONTROL_VARS + GROOVE_CAPTION_IDS + GROOVE_LINE_IDS
+    msg_vis_arp = p.message(
+        ", ".join(["script show " + n for n in arp_names] + ["script hide " + n for n in groove_names]),
+        fid="msg_vis_show_arp")
+    msg_vis_groove = p.message(
+        ", ".join(["script show " + n for n in groove_names] + ["script hide " + n for n in arp_names]),
+        fid="msg_vis_show_groove")
+    for short in ("pattern", "ladder"):
+        p.connect("prep_view_" + short, 0, msg_vis_arp, 0)
+    p.connect("prep_view_groove", 0, msg_vis_groove, 0)
+    p.connect(msg_vis_arp, 0, ui_vis, 0)
+    p.connect(msg_vis_groove, 0, ui_vis, 0)
+    # initial page = Pattern/Ladder: show arp, hide groove (after radio init)
+    p.connect(init_delay, 0, msg_vis_arp, 0)
 
     patcher = {
         "fileversion": 1,
@@ -841,7 +959,24 @@ EXPECTED_SHORTNAMES = [
     "A On", "A Rate", "A Rate Mode", "A Shape", "Offset", "Gate", "Octave",
     "B On", "B Rate", "B Rate Mode", "B Shape", "Offset", "Gate", "Octave",
     "Velocity", "Accent", "Hold",
+    "Groove", "Amount", "Quantize", "Velocity", "Random", "Base",
 ]
+EXPECTED_PARAM_COUNT = len(EXPECTED_SHORTNAMES)  # 29
+ARP_CONTROL_VARS = [
+    "param_octaves", "param_startnotes", "param_targetnotes", "param_evolvebars",
+    "param_driftbars", "param_driftsteps",
+    "param_aon", "param_arate", "param_aratemode", "param_ashape", "param_aoffset", "param_agate", "param_aoct",
+    "param_bon", "param_brate", "param_bratemode", "param_bshape", "param_boffset", "param_bgate", "param_boct",
+    "param_velocity", "param_accent",
+]
+ARP_CAPTION_IDS = ["cap_a_on", "cap_a_rate", "cap_a_mode", "cap_a_shape",
+                   "cap_b_on", "cap_b_rate", "cap_b_mode", "cap_b_shape"]
+ARP_LINE_IDS = ["sep_process_voice_a", "sep_voice_a_b", "sep_below_voice_b",
+                "sep_process_output", "bar_voice_a", "bar_voice_b"]
+GROOVE_CONTROL_VARS = ["param_groove", "param_grooveamount", "param_groovequantize",
+                       "param_groovevelocity", "param_grooverandom", "param_groovebase"]
+GROOVE_CAPTION_IDS = ["cap_groove", "cap_groove_base"]
+GROOVE_LINE_IDS = ["sep_groove_mid"]
 PL_CHARS = set("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ")
 COLOR_KEYS = (
     "bgcolor", "activebgcolor", "bgoncolor", "activebgoncolor",
@@ -915,8 +1050,8 @@ def validate(patcher: dict) -> None:
 
     param_controls = [b for b in boxes if b.get("parameter_enable") == 1 and not hidden_param(b)]
     controls = [b for b in boxes if b.get("maxclass") in CONTROL_CLASSES and not hidden_param(b)]
-    assert len(param_controls) == 23, f"expected 23 parameters, got {len(param_controls)}"
-    assert len(controls) == 23, f"expected 23 parameter controls, got {len(controls)}"
+    assert len(param_controls) == EXPECTED_PARAM_COUNT, f"expected 29 parameters, got {len(param_controls)}"
+    assert len(controls) == EXPECTED_PARAM_COUNT, f"expected 29 parameter controls, got {len(controls)}"
     shortnames, longnames = [], []
     controls_by_short = {}
     for b in controls:
@@ -957,11 +1092,11 @@ def validate(patcher: dict) -> None:
                 assert _theme_expr(b, key).startswith("themecolor."), \
                     f"fixed color {key} on {label} (must bind themecolor.*)"
     assert shortnames == EXPECTED_SHORTNAMES, f"parameter order changed: {shortnames}"
-    assert len(set(longnames)) == 23, "parameter_longname values must be unique"
-    assert [b["maxclass"] for b in controls].count("live.dial") == 14
-    assert [b["maxclass"] for b in controls].count("live.menu") == 4
+    assert len(set(longnames)) == EXPECTED_PARAM_COUNT, "parameter_longname values must be unique"
+    assert [b["maxclass"] for b in controls].count("live.dial") == 18
+    assert [b["maxclass"] for b in controls].count("live.menu") == 5
     assert [b["maxclass"] for b in controls].count("live.toggle") == 2
-    assert [b["maxclass"] for b in controls].count("live.tab") == 2
+    assert [b["maxclass"] for b in controls].count("live.tab") == 3
     assert [b["maxclass"] for b in controls].count("live.text") == 1
 
     # Hold: 23rd parameter, stock-Arpeggiator-style display button in the LCD header.
@@ -973,7 +1108,37 @@ def validate(patcher: dict) -> None:
     assert hold_box.get("text") == "Hold" and hold_box.get("texton") == "Hold"
     assert hold_vo["parameter_enum"] == ["Off", "On"] and hold_vo["parameter_initial"] == [0], \
         "Hold enum/default must be Off/On with Off default"
-    assert hold_vo["parameter_order"] == 22, "Hold must remain the last (23rd) parameter"
+    assert hold_vo["parameter_order"] == 22, "Hold must remain the 23rd parameter"
+    # Groove parameters are appended after Hold (orders 23..28).
+    groove_orders = {
+        "Groove": 23, "Groove Amount": 24, "Groove Quantize": 25,
+        "Groove Velocity": 26, "Groove Random": 27, "Groove Base": 28,
+    }
+    for lname, order in groove_orders.items():
+        assert controls_by_short[lname]["saved_attribute_attributes"]["valueof"]["parameter_order"] == order, \
+            f"{lname} order must be {order}"
+    # Defaults/ranges: all six params are neutral so existing presets keep their sound.
+    gv = lambda name: controls_by_short[name]["saved_attribute_attributes"]["valueof"]
+    assert gv("Groove")["parameter_enum"] == GROOVE_OPTIONS and gv("Groove")["parameter_initial"] == [0]
+    assert gv("Groove Base")["parameter_enum"] == GROOVE_BASE_OPTIONS and gv("Groove Base")["parameter_initial"] == [0]
+    assert (gv("Groove Amount")["parameter_mmin"], gv("Groove Amount")["parameter_mmax"], gv("Groove Amount")["parameter_initial"]) == (0.0, 200.0, [100])
+    assert (gv("Groove Quantize")["parameter_mmin"], gv("Groove Quantize")["parameter_mmax"], gv("Groove Quantize")["parameter_initial"]) == (0.0, 100.0, [0])
+    assert (gv("Groove Velocity")["parameter_mmin"], gv("Groove Velocity")["parameter_mmax"], gv("Groove Velocity")["parameter_initial"]) == (-100.0, 100.0, [0])
+    assert (gv("Groove Random")["parameter_mmin"], gv("Groove Random")["parameter_mmax"], gv("Groove Random")["parameter_initial"]) == (0.0, 100.0, [0])
+    assert controls_by_short["Groove"]["maxclass"] == "live.menu"
+    assert controls_by_short["Groove Base"]["maxclass"] == "live.tab"
+    assert controls_by_short["Groove Velocity"].get("needlemode") == 2, "Groove Velocity must be bipolar"
+    for name in ("Groove Amount", "Groove Quantize", "Groove Velocity", "Groove Random"):
+        assert gv(name)["parameter_unitstyle"] == 5.0, f"{name} must use % unitstyle"
+        b = controls_by_short[name]
+        assert b["maxclass"] == "live.dial"
+        for key in ("dialcolor", "activedialcolor"):
+            assert _theme_expr(b, key) == "themecolor.live_control_fg_off_zombie", f"{name} must be neutral"
+    for name in ("Groove", "Groove Base"):
+        b = controls_by_short[name]
+        for key in ("bgoncolor", "activebgoncolor", "tricolor"):
+            if key in b:
+                assert _theme_expr(b, key) == "themecolor.live_control_fg_off_zombie", f"{name} must be neutral ({key})"
     assert hold_box["presentation_rect"] == HOLD_RECT, "Hold button rect changed"
     for key, token in (
         ("bgcolor", "live_lcd_bg"), ("activebgcolor", "live_lcd_bg"),
@@ -1046,7 +1211,14 @@ def validate(patcher: dict) -> None:
 
     # Captions: English, single label per control/group, dynamic theme text color, no Flow.
     captions = [b for b in visible if b.get("maxclass") == "live.comment"]
-    assert len(captions) == len(CAPTIONS), f"expected {len(CAPTIONS)} captions, got {len(captions)}"
+    assert len(captions) == len(CAPTIONS) + len(GROOVE_CAPTIONS), \
+        f"expected {len(CAPTIONS) + len(GROOVE_CAPTIONS)} captions, got {len(captions)}"
+    cap_by_id = {b.get("id"): b for b in captions}
+    assert cap_by_id["cap_groove"]["text"] == "Groove" and cap_by_id["cap_groove_base"]["text"] == "Base"
+    for cid in GROOVE_CAPTION_IDS:
+        assert cap_by_id[cid].get("hidden") == 1, f"groove caption {cid} must start hidden"
+    for cid in ARP_CAPTION_IDS:
+        assert cap_by_id[cid].get("hidden") is None, f"arp caption {cid} must start visible"
     cap_texts = [b.get("text") for b in captions]
     assert "Flow" not in cap_texts, "Flow tile must be removed"
     assert "Process" not in cap_texts and "Output" not in cap_texts, \
@@ -1126,8 +1298,11 @@ def validate(patcher: dict) -> None:
     # the neutral Process/Output divider.
     lines = {b.get("varname"): b for b in visible if b.get("maxclass") == "live.line"}
     horizontal = {"sep_process_voice_a", "sep_voice_a_b", "sep_below_voice_b"}
-    assert set(lines) == horizontal | {"bar_voice_a", "bar_voice_b", "sep_process_output"}, \
-        f"expected 6 separators, got {sorted(lines)}"
+    assert set(lines) == horizontal | {"bar_voice_a", "bar_voice_b", "sep_process_output", "sep_groove_mid"}, \
+        f"expected 7 separators, got {sorted(lines)}"
+    gsep = lines["sep_groove_mid"]
+    assert gsep["orientation"] == 1 and gsep["presentation_rect"] == GROOVE_SEPARATOR[1] and gsep.get("hidden") == 1
+    assert _theme_expr(gsep, "linecolor") == "themecolor.live_surface_frame"
     for key in horizontal:
         b = lines[key]
         assert b["orientation"] == 1 and b["presentation_rect"][2] == 505.0, f"bad horizontal separator: {key}"
@@ -1157,9 +1332,9 @@ def validate(patcher: dict) -> None:
     # native control + persistent hero-drawn frame; native focus border is off.
     # Hold is a separate, visible live.text parameter button and must not be here.
     view_buttons = [b for b in boxes if b.get("maxclass") == "live.text" and hidden_param(b)]
-    assert len(view_buttons) == 2, f"expected 2 hidden view buttons, got {len(view_buttons)}"
-    assert len([b for b in visible if b.get("maxclass") == "live.text"]) == 3, \
-        "expected 3 live.text buttons (Pattern, Ladder, Hold)"
+    assert len(view_buttons) == 3, f"expected 3 hidden view buttons, got {len(view_buttons)}"
+    assert len([b for b in visible if b.get("maxclass") == "live.text"]) == 4, \
+        "expected 4 live.text buttons (Pattern, Ladder, Groove, Hold)"
 
     def linked(src, out, dst, inn):
         return any(pl["patchline"]["source"] == [src, out] and pl["patchline"]["destination"] == [dst, inn]
@@ -1168,18 +1343,67 @@ def validate(patcher: dict) -> None:
     thisdev_id = by_id["thisdev_obj"]["id"]
     init_delay_id = by_id["view_init_delay"]["id"]
     assert linked(thisdev_id, 0, init_delay_id, 0), "view init delay not driven by live.thisdevice"
+
+    # Visibility: the patcher itself sends script show/hide messages directly to
+    # thispatcher (msg_vis_show_arp / msg_vis_show_groove, one comma-separated
+    # message box per page, triggered by prep_view_* and initialized after delay 30).
+    # This works in Live presentation regardless of JS load/caching. Engine outlet 2
+    # remains as a redundant JS fallback -> same thispatcher.
+    vis_id = by_id["ui_visibility"]["id"]
+    assert by_id["ui_visibility"]["text"] == "thispatcher"
+    assert linked("engine_js", 2, vis_id, 0), "engine outlet 2 must drive thispatcher visibility"
+    assert by_id["engine_js"].get("numoutlets") == 3, "engine must expose 3 outlets"
+    vis_arp = by_id["msg_vis_show_arp"]
+    vis_groove = by_id["msg_vis_show_groove"]
+    assert vis_arp["maxclass"] == "message" and vis_groove["maxclass"] == "message"
+    arp_names_all = ARP_CONTROL_VARS + ARP_CAPTION_IDS + ARP_LINE_IDS
+    groove_names_all = GROOVE_CONTROL_VARS + GROOVE_CAPTION_IDS + GROOVE_LINE_IDS
+    for name in arp_names_all:
+        assert ("script show " + name) in vis_arp["text"], f"show arp missing {name}"
+        assert ("script hide " + name) in vis_groove["text"], f"hide arp missing {name}"
+    for name in groove_names_all:
+        assert ("script hide " + name) in vis_arp["text"], f"hide groove missing {name}"
+        assert ("script show " + name) in vis_groove["text"], f"show groove missing {name}"
+    assert linked("msg_vis_show_arp", 0, vis_id, 0) and linked("msg_vis_show_groove", 0, vis_id, 0)
+    assert linked("prep_view_pattern", 0, "msg_vis_show_arp", 0)
+    assert linked("prep_view_ladder", 0, "msg_vis_show_arp", 0)
+    assert linked("prep_view_groove", 0, "msg_vis_show_groove", 0)
+    assert linked(init_delay_id, 0, "msg_vis_show_arp", 0), "initial visibility must show arp page"
+    # Groups must exactly match the names used by the engine and the patcher boxes.
+    engine_src = (HERE / "metamorphosis.js").read_text(encoding="utf-8")
+    for group_name, names in (("ARP_UI_NAMES", ARP_CONTROL_VARS + ARP_CAPTION_IDS + ARP_LINE_IDS),
+                              ("GROOVE_UI_NAMES", GROOVE_CONTROL_VARS + GROOVE_CAPTION_IDS + GROOVE_LINE_IDS)):
+        assert group_name in engine_src
+        for varname in names:
+            assert varname in engine_src, f"{varname} missing from engine {group_name}"
+            assert varname in by_id or any(b.get("varname") == varname for b in boxes), \
+                f"visibility group references missing box {varname}"
+    for varname in GROOVE_CONTROL_VARS + GROOVE_CAPTION_IDS + GROOVE_LINE_IDS:
+        box = by_id.get(varname) or next(b for b in boxes if b.get("varname") == varname)
+        assert box.get("hidden") == 1, f"groove-only box {varname} must start hidden (Pattern view)"
+    for varname in ARP_CONTROL_VARS + ARP_CAPTION_IDS + ARP_LINE_IDS:
+        box = by_id.get(varname) or next(b for b in boxes if b.get("varname") == varname)
+        assert box.get("hidden") is None, f"arp box {varname} must start visible"
+    # Hold, view buttons and hero stay visible in every view.
+    assert hold_box.get("hidden") is None
+    assert all(b.get("hidden") is None for b in view_buttons)
+
     view_specs = {
-        "view_pattern": dict(text="Pattern", cmd="prepend viewpattern", sel="sel_view_pattern",
-                             restore="msg_view_pattern_restore", other_off="msg_view_ladder_off",
-                             init="msg_init_view_pattern", init_text="set 1", other="view_ladder",
-                             rect=[16.0, 14.0, 56.0, 18.0], initial=1, order=23),
-        "view_ladder": dict(text="Ladder", cmd="prepend viewladder", sel="sel_view_ladder",
-                            restore="msg_view_ladder_restore", other_off="msg_view_pattern_off",
-                            init="msg_init_view_ladder", init_text="set 0", other="view_pattern",
-                            rect=[76.0, 14.0, 56.0, 18.0], initial=0, order=24),
+        "view_pattern": dict(text="Pattern", cmd="prepend viewpattern", short="pattern",
+                             rect=VIEW_RECTS["view_pattern"], initial=1, order=29),
+        "view_ladder": dict(text="Ladder", cmd="prepend viewladder", short="ladder",
+                            rect=VIEW_RECTS["view_ladder"], initial=0, order=30),
+        "view_groove": dict(text="Groove", cmd="prepend viewgroove", short="groove",
+                            rect=VIEW_RECTS["view_groove"], initial=0, order=31),
     }
-    assert [b["id"] for b in view_buttons] == ["view_pattern", "view_ladder"], \
-        "Pattern must be the first (left) view tab, Ladder the second (right)"
+    assert [b["id"] for b in view_buttons] == ["view_pattern", "view_ladder", "view_groove"], \
+        "header tabs must be ordered Pattern, Ladder, Groove"
+    # Header buttons fit inside the 228 px hero well with >=8 px side margins and no overlap.
+    header_rects = [by_id[bid]["presentation_rect"] for bid in ("view_pattern", "view_ladder", "view_groove")] + [HOLD_RECT]
+    assert header_rects[0][0] == 16.0 and header_rects[-1][0] + header_rects[-1][2] == 228.0, \
+        "header buttons must span 16..228 inside the hero"
+    for prev, cur in zip(header_rects, header_rects[1:]):
+        assert cur[0] - (prev[0] + prev[2]) >= 4.0, f"header buttons too close: {prev} {cur}"
     for b in view_buttons:
         bid = b["id"]
         spec = view_specs[bid]
@@ -1188,8 +1412,7 @@ def validate(patcher: dict) -> None:
             f"view button must be a Hidden parameter-mode live.text: {bid}"
         assert vo.get("parameter_type") == 2 and vo.get("parameter_enum") == ["Off", "On"], \
             f"view button hidden enum must be Off/On: {bid}"
-        assert vo.get("parameter_initial") == [spec["initial"]], \
-            f"view button initial radio state: {bid}"
+        assert vo.get("parameter_initial") == [spec["initial"]], f"view button initial radio state: {bid}"
         assert vo.get("parameter_order") == spec["order"], f"view button order: {bid}"
         assert b.get("presentation_rect") == spec["rect"], f"view button position: {bid}"
         assert b not in param_controls, f"hidden view button must not count as a Live parameter: {bid}"
@@ -1204,8 +1427,6 @@ def validate(patcher: dict) -> None:
                 f"inactive view label must use the dim neutral LCD grey ({key}): {bid}"
         assert _theme_expr(b, "activetextoncolor") == "themecolor.live_lcd_title", \
             f"active view label must use the bright neutral LCD title, not Voice A yellow: {bid}"
-        assert _theme_expr(b, "activetextoncolor") != "themecolor.live_lcd_control_fg", \
-            f"active view label must not collide with Voice A yellow: {bid}"
         assert not any(k in b for k in COLOR_KEYS if not _theme_expr(b, k).startswith("themecolor.")), \
             f"view button has fixed colors: {bid}"
         title = b.get("annotation_name") or ""
@@ -1214,24 +1435,55 @@ def validate(patcher: dict) -> None:
         assert 40 <= len(body) <= 300 and body.rstrip().endswith(".") and "\n" not in body, \
             f"bad annotation on {bid}"
         assert any(ch in body for ch in PL_CHARS), f"annotation on {bid} must be Polish"
-        # Radio wiring: button -> select 0 1; off restores on; on switches the other off and drives hero.
-        sel, restore, other_off, init = spec["sel"], spec["restore"], spec["other_off"], spec["init"]
-        assert by_id[sel]["text"] == "select 0 1" and by_id[init]["text"] == spec["init_text"]
-        assert by_id[restore]["text"] == "set 1" and by_id[other_off]["text"] == "set 0"
+        # 3-way radio wiring: off restores on; on turns the two other tabs off and
+        # sends view<name> to hero + engine (engine also toggles control visibility).
+        short = spec["short"]
+        sel, restore = "sel_view_" + short, "msg_view_" + short + "_restore"
+        init = "msg_init_view_" + short
+        assert by_id[sel]["text"] == "select 0 1"
+        assert by_id[restore]["text"] == "set 1"
+        assert by_id[init]["text"] == ("set 1" if spec["initial"] else "set 0")
         assert linked(bid, 0, sel, 0), f"{bid} not wired to {sel}"
         assert linked(sel, 0, restore, 0) and linked(restore, 0, bid, 0), f"{bid} off-state restore missing"
-        assert linked(sel, 1, other_off, 0) and linked(other_off, 0, spec["other"], 0), \
-            f"{bid} must switch {spec['other']} off"
+        others = [o for o in view_specs if o != bid]
+        for o_bid in others:
+            o_short = view_specs[o_bid]["short"]
+            off_msg = "msg_view_" + o_short + "_off_by_" + short
+            assert by_id[off_msg]["text"] == "set 0"
+            assert linked(sel, 1, off_msg, 0) and linked(off_msg, 0, o_bid, 0), \
+                f"{bid} must switch {o_bid} off"
         prep_ids = [x["id"] for x in boxes if x.get("maxclass") == "newobj" and x.get("text") == spec["cmd"]]
-        assert prep_ids, f"missing helper {spec['cmd']}"
-        assert all(linked(sel, 1, pid, 0) for pid in prep_ids), f"{bid} not wired to {spec['cmd']}"
-        assert all(linked(pid, 0, hero_id, 0) for pid in prep_ids), f"{spec['cmd']} not wired to hero"
+        assert len(prep_ids) == 1, f"missing helper {spec['cmd']}"
+        assert linked(sel, 1, prep_ids[0], 0), f"{bid} not wired to {spec['cmd']}"
+        assert linked(prep_ids[0], 0, hero_id, 0), f"{spec['cmd']} not wired to hero"
+        assert linked(prep_ids[0], 0, "engine_js", 0), f"{spec['cmd']} not wired to engine visibility"
         assert linked(init_delay_id, 0, init, 0) and linked(init, 0, bid, 0), f"{bid} initial state missing"
 
-    # Hero JS exists next to the device.
+    # Groove page grid: top menus span the row, 4 dials use equal 95 px gaps across 505 px.
+    gmenu = controls_by_short["Groove"]
+    gbase = controls_by_short["Groove Base"]
+    assert gmenu["presentation_rect"] == GROOVE_MENU_SPECS[0][6]
+    assert gbase["presentation_rect"] == GROOVE_TAB_SPECS[0][6]
+    assert gmenu["presentation_rect"][0] == 248.0 and gbase["presentation_rect"][0] + gbase["presentation_rect"][2] == 753.0
+    gdial_rects = [controls_by_short[name]["presentation_rect"]
+                   for name in ("Groove Amount", "Groove Quantize", "Groove Velocity", "Groove Random")]
+    assert gdial_rects[0][0] == 248.0 and gdial_rects[-1][0] + gdial_rects[-1][2] == 753.0
+    for i, r in enumerate(gdial_rects):
+        assert r[2:] == [55.0, 58.0], f"groove dial rect {i}: {r}"
+        if i:
+            prev = gdial_rects[i - 1]
+            assert r[0] - (prev[0] + prev[2]) == 95.0, f"groove dial gap != 95 before index {i}"
+    assert gsep["presentation_rect"][1] == 70.0 and gdial_rects[0][1] == 94.0
+    for cid, expected_x in (("cap_groove", 248.0), ("cap_groove_base", 603.0)):
+        assert cap_by_id[cid]["presentation_rect"][0] == expected_x
+        assert cap_by_id[cid]["presentation_rect"][1] + cap_by_id[cid]["presentation_rect"][3] <= gmenu["presentation_rect"][1]
+
+    # Hero JS and generated groove data exist next to the device.
     assert (HERE / HERO_JS).is_file(), f"missing hero script {HERO_JS}"
-    print("sanity: v8ui hero + theme colors + 23 native controls + color-coded voices + "
-          "6 separators (incl. Process/Output) + flat view buttons + Polish Info View + 3-band layout")
+    assert (HERE / "metamorphosis_grooves.js").is_file(), "missing generated groove data JS"
+    assert (HERE / "docs" / "grooves-data.js").is_file(), "missing generated docs groove data"
+    print("sanity: v8ui hero + theme colors + 29 native controls + color-coded voices + "
+          "7 separators + 3 flat view tabs + Groove page + Polish Info View + 3-band layout")
 
 
 if __name__ == "__main__":

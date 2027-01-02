@@ -32,6 +32,12 @@ function loadEngine() {
       if (a[0] === 1) display.push(a.slice(1));
     },
     post: function () {},
+    include: function (filename) {
+      const file = path.join(__dirname, filename);
+      if (!fs.existsSync(file)) throw new Error('include not found: ' + filename);
+      const code = fs.readFileSync(file, 'utf8');
+      new vm.Script(code, { filename: filename }).runInContext(ctx);
+    },
     Task: function (fn, ctx) { this.interval = 0; this.repeat = function () {}; },
     LiveAPI: function (cb, path) {
       const self = this;
@@ -1441,6 +1447,305 @@ test('MIDI Thru: MPE mode keeps original channels for control messages', () => {
   eq(midi.splice(0), [[0xB1, 74, 64]], 'CC74 bez duplikatu thru');
   sendBytes(sb, [0xB3, 74, 10]);                // CC74 z kanalu bez zrodla
   eq(midi.splice(0), [], 'CC74 nie wycieka jako thru');
+});
+
+// --- Groove: dane, matematyka, scheduler, velocity, random, cykl, widoki ---
+const GROOVE_BASE = {
+  octaves: 1, startnotes: 4, targetnotes: 4, evolvebars: 1, driftbars: 0, driftsteps: 1,
+  aon: 1, arate: 1, aratemode: 0, ashape: 0, aoffset: 0, agate: 50, aoct: 0,
+  bon: 0, brate: 1, bratemode: 0, bshape: 2, boffset: 0, bgate: 50, boct: 0,
+  velocity: 96, accent: 0,
+  groove: 0, grooveamount: 100, groovequantize: 0, groovevelocity: 0, grooverandom: 0, groovebase: 0
+};
+function grooveIndex(sb, label) {
+  const i = Array.from(sb.GROOVE_OPTIONS).indexOf(label);
+  assert(i > 0, 'missing groove label ' + label);
+  return i;
+}
+function grooveStep(sb, voice, k, cursor) {
+  return sb.computeEffectiveStep(voice, k, cursor || sb.emptyCursor());
+}
+function settle(sb) {
+  runTicks(sb, 0, 24);
+}
+
+test('groove data: 36 curated templates + Off, valid profiles and velocity data', () => {
+  const { sb } = loadEngine();
+  eq(sb.GROOVE_TEMPLATES.length, 36);
+  eq(sb.GROOVE_OPTIONS.length, 37);
+  eq([sb.GROOVE_OPTIONS[0], sb.GROOVE_OPTIONS[1], sb.GROOVE_OPTIONS[36]],
+     ['Off', 'MPC-1 16 Human', 'CR-78 16 Vel 14']);
+  eq(Array.from(sb.GROOVE_BASE_OPTIONS), ['Auto', '1/4', '1/8', '1/16', '1/32']);
+  const velTemplates = sb.GROOVE_TEMPLATES.filter(t => t.velocities);
+  eq(velTemplates.map(t => t.label), ['CR-78 16 Vel 01', 'CR-78 16 Vel 03', 'CR-78 16 Vel 06',
+    'CR-78 16 Vel 09', 'CR-78 16 Vel 12', 'CR-78 16 Vel 14']);
+  for (const t of sb.GROOVE_TEMPLATES) {
+    assert(t.offsets.length === Math.round(t.loopBeats / t.baseBeats), t.label + ' slot count');
+    assert(t.loopBeats === 16 && (t.baseBeats === 0.25 || t.baseBeats === 0.5), t.label + ' loop/base');
+    assert(t.offsets.every(o => Number.isInteger(o) && Math.abs(o) <= t.baseBeats * 500 + 1), t.label + ' offsets');
+    if (t.velocities) assert(t.velocities.length === t.offsets.length && new Set(t.velocities).size > 4, t.label + ' velocity');
+  }
+});
+
+test('groove Off and Amount 0: nominal timing unchanged (regression guard)', () => {
+  const { sb } = loadEngine();
+  setParams(sb, GROOVE_BASE);
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  let cur = sb.emptyCursor();
+  for (let k = 0; k < 8; k++) {
+    const item = grooveStep(sb, 'A', k, cur);
+    eq([item.effBeat, item.velocities[0]], [item.info.beats, item.info.velocity]);
+  }
+  sb.groove(grooveIndex(sb, 'MPC3000 16 Swing 60'));
+  sb.grooveamount(0);
+  cur = sb.emptyCursor();
+  for (let k = 0; k < 8; k++) {
+    const item = grooveStep(sb, 'A', k, cur);
+    eq([round4(item.effBeat), item.velocities[0]], [round4(item.info.beats), item.info.velocity]);
+  }
+});
+
+test('groove timing: MPC3000 16 Swing 60 offsets, Amount scaling, Base override, Quantize', () => {
+  const { sb } = loadEngine();
+  setParams(sb, Object.assign({}, GROOVE_BASE, { groove: grooveIndex(sb, 'MPC3000 16 Swing 60') }));
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  let cur = sb.emptyCursor();
+  const got = [];
+  for (let k = 0; k < 8; k++) got.push(round4(grooveStep(sb, 'A', k, cur).effBeat));
+  eq(got, [0, 0.302, 0.5, 0.802, 1, 1.292, 1.5, 1.802]);
+  sb.grooveamount(50); cur = sb.emptyCursor();
+  eq(round4(grooveStep(sb, 'A', 1, cur).effBeat), 0.276);
+  sb.grooveamount(200); cur = sb.emptyCursor();
+  eq(round4(grooveStep(sb, 'A', 1, cur).effBeat), 0.354);
+  // Base 1/8: swing 16-stkowy nie rusza nut na slotach 1/8 (offsety parzyste = 0).
+  sb.grooveamount(100); sb.groovebase(2); cur = sb.emptyCursor();
+  const base8 = [];
+  for (let k = 0; k < 4; k++) base8.push(round4(grooveStep(sb, 'A', k, cur).effBeat));
+  eq(base8, [0, 0.25, 0.5, 0.75]);
+  // Base Auto + Quantize 100 na triolach 1/8T: nuta 1/6 trafia do slotu 1/4 i dostaje +0.052.
+  sb.groovebase(0); sb.arate(2); sb.aratemode(1); sb.grooveamount(100); sb.groovequantize(100);
+  cur = sb.emptyCursor();
+  eq(round4(grooveStep(sb, 'A', 0, cur).effBeat), 0);
+  eq(round4(grooveStep(sb, 'A', 1, cur).effBeat), 0.302);
+  sb.groovequantize(0); cur = sb.emptyCursor();
+  eq(round4(grooveStep(sb, 'A', 1, cur).effBeat), round4(1 / 3 + 0.052));
+});
+
+test('groove 8-swung base: 16-stkowe nuty dostaja swing 8my, 8my coarser zostaja na miejscu', () => {
+  const { sb } = loadEngine();
+  setParams(sb, Object.assign({}, GROOVE_BASE, { groove: grooveIndex(sb, 'LinnDrum 8 Swing F'), arate: 1 }));
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  let cur = sb.emptyCursor();
+  // offsets co 0.5 beatu: +0.208 (po 208/1000), interpolacja do 0 na kolejnym slocie.
+  const a = grooveStep(sb, 'A', 0, cur);
+  const b = grooveStep(sb, 'A', 1, cur);
+  const c = grooveStep(sb, 'A', 2, cur);
+  const d = grooveStep(sb, 'A', 3, cur);
+  // Base Auto = 1/8: nuty 1/16 w oknie slotu 1/8 dostaja offset tego slotu (+0.208).
+  eq([round4(a.effBeat), round4(b.effBeat), round4(c.effBeat), round4(d.effBeat)], [0, 0.458, 0.708, 0.75]);
+  sb.arate(2); cur = sb.emptyCursor();
+  eq([round4(grooveStep(sb, 'A', 0, cur).effBeat), round4(grooveStep(sb, 'A', 1, cur).effBeat)], [0, 0.708]);
+  // Base 1/16: ten sam szablon daje interpolowany swing na 16-stkach (+0.104 na .25/.75).
+  sb.arate(1); sb.groovebase(3); cur = sb.emptyCursor();
+  const ov = [];
+  for (let k = 0; k < 4; k++) ov.push(round4(grooveStep(sb, 'A', k, cur).effBeat));
+  eq(ov, [0, 0.354, 0.708, 0.854]);
+});
+
+test('groove velocity: CR-78 profile positive/negative/zero depth, clamps and Block shares beat', () => {
+  const { sb } = loadEngine();
+  const vi = grooveIndex(sb, 'CR-78 16 Vel 01');
+  setParams(sb, Object.assign({}, GROOVE_BASE, { groove: vi, velocity: 90, accent: 10 }));
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  const tpl = sb.activeGrooveTemplate();
+  const factor = tpl.velocities[0] / 1000;
+  let cur = sb.emptyCursor();
+  let item = grooveStep(sb, 'A', 0, cur);
+  const nominal = item.info.notes[0].velocity;
+  eq(item.velocities[0], nominal, 'Velocity amount 0 = no imprint');
+  sb.groovevelocity(100); cur = sb.emptyCursor();
+  item = grooveStep(sb, 'A', 0, cur);
+  eq(item.velocities[0], Math.round(nominal * factor));
+  sb.groovevelocity(-100); cur = sb.emptyCursor();
+  item = grooveStep(sb, 'A', 0, cur);
+  eq(item.velocities[0], Math.round(nominal * (1 - (factor - 1))));
+  sb.groovevelocity(100); sb.velocity(127); sb.accent(40); cur = sb.emptyCursor();
+  item = grooveStep(sb, 'A', 0, cur);
+  assert(item.velocities[0] >= 1 && item.velocities[0] <= 127);
+  // Block: wszystkie nuty kroku maja ten sam efektywny beat i wspolny profil velocity.
+  setParams(sb, Object.assign({}, GROOVE_BASE, { startnotes: 4, targetnotes: 4, ashape: 11,
+    groove: grooveIndex(sb, 'MPC3000 16 Swing 60'), velocity: 80, accent: 0, groovevelocity: 100 }));
+  cur = sb.emptyCursor();
+  item = grooveStep(sb, 'A', 0, cur);
+  eq(item.info.notes.length, 2);
+  eq(round4(item.effBeat), 0);
+  eq(item.velocities.length, 2);
+  const item2 = grooveStep(sb, 'A', 1, cur);
+  const i2 = grooveStep(sb, 'A', 1, sb.emptyCursor());
+  eq(round4(item2.effBeat), round4(i2.effBeat));
+});
+
+test('groove random: deterministic per voice/step, bounded, scaled by Amount, order guarded', () => {
+  const { sb } = loadEngine();
+  setParams(sb, Object.assign({}, GROOVE_BASE, { groove: grooveIndex(sb, 'R8 16 Swing 02'), grooverandom: 100 }));
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  const run = () => {
+    const cur = sb.emptyCursor();
+    const out = [];
+    for (let k = 0; k < 16; k++) out.push(round4(grooveStep(sb, 'A', k, cur).effBeat));
+    return out;
+  };
+  const r1 = run(), r2 = run();
+  eq(r1, r2, 'same input -> same jitter (preview == playback)');
+  const nom = [];
+  const cur = sb.emptyCursor();
+  for (let k = 0; k < 16; k++) nom.push(grooveStep(sb, 'A', k, cur).nominalBeat);
+  let changed = 0, prev = -Infinity;
+  for (let k = 0; k < 16; k++) {
+    if (Math.abs(r1[k] - nom[k]) > 0.001) changed++;
+    assert(r1[k] > prev, 'step ' + k + ' keeps strict order');
+    prev = r1[k];
+  }
+  assert(changed >= 8, 'random visibly humanizes the 16th grid');
+  sb.grooverandom(0);
+  const clean = [];
+  const c2 = sb.emptyCursor();
+  for (let k = 0; k < 16; k++) clean.push(round4(grooveStep(sb, 'A', k, c2).effBeat));
+  eq(clean.slice(0, 4), [0, 0.374, 0.499, 0.875]);
+  // Amount skaluje random: 0% = brak jittera takze przy Random 100.
+  sb.grooverandom(100); sb.grooveamount(0);
+  const c3 = sb.emptyCursor();
+  const zero = [];
+  for (let k = 0; k < 8; k++) zero.push(round4(grooveStep(sb, 'A', k, c3).effBeat));
+  eq(zero, [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75]);
+});
+
+test('groove scheduler: shifted notes fire on time, advance is caught by lookahead, trace/preview carry groove', () => {
+  const h = loadEngine();
+  const { sb, display } = h;
+  setParams(sb, Object.assign({}, GROOVE_BASE, { aon: 1, bon: 0, arate: 1,
+    groove: grooveIndex(sb, 'MPC3000 16 Swing 60'), agate: 50 }));
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  const times = hookNoteOnTimes(sb, () => fakeNow);
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  for (fakeNow = 0; fakeNow <= 700; fakeNow += 4) sb.tick();
+  // k0@25ms, k1@0.302 beat (176ms), k2@0.5 (275ms), k3@0.802 (426ms), k4@528, k5@1.292 (672)
+  eq(times, [28, 176, 276, 428, 528, 672]);
+  const st = lastState(display);
+  eq([st.tr.a[1][0], st.tr.a[1][1], st.tr.a[3][0], st.tr.a[3][1]], [1, 0.302, 3, 0.802]);
+  // po 6 zagranych krokach podglad startuje od k6 (1.5) i pokazuje k7 = 1.802
+  eq([st.pv.a[0][0], st.pv.a[0][1]], [6, 1.5]);
+  assert(st.pv.a.some(e => e[0] === 7 && e[1] === 1.802), 'preview carries swung k7');
+  eq(st.groove.on, 1);
+  eq([st.groove.label, st.groove.baseLabel, st.groove.amount], ['MPC3000 16 Swing 60', 'Auto', 100]);
+
+  // 16T: k1 efekt .1667 (przyspieszony wzgledem nominalnego .25) odpala sie przed nominalnym czasem.
+  const h2 = loadEngine();
+  const sb2 = h2.sb;
+  setParams(sb2, Object.assign({}, GROOVE_BASE, { aon: 1, bon: 0, arate: 1,
+    groove: grooveIndex(sb2, '909 16T') }));
+  let t2 = 0; sb2.nowMs = () => t2;
+  const times2 = hookNoteOnTimes(sb2, () => t2);
+  [60, 64, 67, 72].forEach(p => sb2.noteOn(p, 100, 0));
+  for (t2 = 0; t2 <= 330; t2 += 4) sb2.tick();
+  // k0@28, k1: beat 0.25-0.082=0.168 -> 25+84=109ms -> tick 112 (nominalnie dopiero 150ms)
+  // k2: beat 0.5+0.004=0.504 -> 277ms -> tick 280.
+  eq(times2.slice(0, 3), [28, 112, 280]);
+});
+
+test('groove mid-run params reset queue; preview matches playback; panic/stop clear pending', () => {
+  const { sb, display } = loadEngine();
+  setParams(sb, GROOVE_BASE);
+  let now = 0; sb.nowMs = () => now;
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  runTicks(sb, 0, 260); // k0@28, k1@153 (bez groove)
+  let st = lastState(display);
+  eq(st.tr.a.map(e => e[1]).slice(0, 2), [0, 0.25]);
+  now = 260; sb.nowMs = () => now;
+  sb.groove(grooveIndex(sb, 'MPC3000 16 Swing 60'));
+  // po zmianie kolejka jest pusta do nastepnego ticka, ktory wypelnia ja z wyprzedzeniem
+  eq([sb.pending.length, sb.scanA, sb.nextA], [0, 2, 2]);
+  runTicks(sb, 264, 264);
+  assert(sb.scanA > sb.nextA, 'lookahead queue runs ahead of nextA');
+  st = lastState(display);
+  assert(st.pv.a.some(e => e[0] === 3 && e[1] === 0.802), 'preview already shows swung k3 before it fires');
+  runTicks(sb, 268, 720);
+  st = lastState(display);
+  const ks = st.tr.a.map(e => [e[0], round4(e[1])]);
+  assert(ks.some(e => e[0] === 2 && e[1] === 0.5), 'k2 at 0.5 after change');
+  assert(ks.some(e => e[0] === 3 && e[1] === 0.802), 'k3 swung after change');
+  const firedK = ks.map(e => e[0]);
+  eq(firedK, Array.from(new Set(firedK)), 'no step fired twice after queue reset');
+  assert(st.pv.a.some(e => e[0] === 7 && e[1] === 1.802), 'later preview keeps swung offsets');
+  sb.panic();
+  eq([sb.pending.length, sb.active.length, sb.traceA.length], [0, 0, 0]);
+  assert(JSON.stringify(lastState(display).pv.a).indexOf('"groove"') < 0 || lastState(display).groove.on === 1);
+});
+
+test('groove tempo change keeps beat phase; active note-off still scales; cycle includes groove loop', () => {
+  const h = loadEngine();
+  const { sb } = h;
+  setParams(sb, Object.assign({}, GROOVE_BASE, { aon: 1, bon: 0, arate: 1, agate: 100,
+    groove: grooveIndex(sb, 'MPC3000 16 Swing 60') }));
+  sb.bang(); // rejestracja obserwatora tempa LiveAPI (emitTempo)
+  let fakeNow = 0; sb.nowMs = () => fakeNow;
+  [60, 64, 67, 72].forEach(p => sb.noteOn(p, 100, 0));
+  const times = hookNoteOnTimes(sb, () => fakeNow);
+  for (fakeNow = 0; fakeNow <= 172; fakeNow += 4) sb.tick(); // k0@28; k1 (0.302 beat = 176ms) jeszcze nie
+  eq(times, [28]);
+  fakeNow = 180;
+  // Tempo 240 od 180: kotwica (180, beat 0.310). k1 (0.302) jest juz minimalnie zalegly,
+  // ale w granicy LATE_SKIP, wiec odpala sie od razu; k2 eff .5 -> 180 + (0.5-0.31)*250 = 227.5 -> tick 228.
+  h.emitTempo(240);
+  for (fakeNow = 180; fakeNow <= 240; fakeNow += 4) sb.tick();
+  eq(times.slice(0, 3), [28, 180, 228], 'tempo re-anchors grooved grid by beat');
+
+  // Cykl: A 1/8 Up, A=K=4, 4/4 -> bazowo 1 takt; groove 16 beatow => 4 takty.
+  const sb2 = loadEngine().sb;
+  setParams(sb2, Object.assign({}, GROOVE_BASE, { aon: 1, bon: 0, arate: 2, startnotes: 4, targetnotes: 4 }));
+  [60, 64, 67, 72].forEach(p => sb2.noteOn(p, 100, 0));
+  eq(sb2.sequenceCycle(), { pre: 0, len: 1 });
+  sb2.groove(grooveIndex(sb2, 'MPC3000 16 Swing 60'));
+  eq(sb2.sequenceCycle(), { pre: 0, len: 4 });
+  sb2.grooveamount(0);
+  eq(sb2.sequenceCycle(), { pre: 0, len: 1 });
+  sb2.grooveamount(100); sb2.beatsPerBar = 3;
+  eq(sb2.sequenceCycle(), { pre: 0, len: 16 }, '3/4: 16-beat loop -> 16 bars (LCM by beats)');
+});
+
+test('groove view: engine sends hide/show to thispatcher outlet 2; radio state tracked', () => {
+  const { sb } = loadEngine();
+  const sent = [];
+  sb.outlet = function () { sent.push(Array.prototype.slice.call(arguments)); };
+  sb.loadbang();
+  const grooveShows = sent.filter(m => m[0] === 2 && m[1] === 'script' && m[2] === 'hide' && m[3] === 'param_groove');
+  assert(grooveShows.length === 1, 'Pattern view hides groove controls at load');
+  sent.length = 0;
+  sb.viewgroove();
+  eq(sb.currentView, 'groove');
+  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'hide' && m[3] === 'param_octaves'));
+  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'show' && m[3] === 'param_groove'));
+  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'show' && m[3] === 'cap_groove'));
+  sent.length = 0;
+  sb.viewladder();
+  eq(sb.currentView, 'ladder');
+  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'show' && m[3] === 'param_octaves'));
+  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'hide' && m[3] === 'param_groovebase'));
+});
+
+test('groove param setters clamp ranges and are automatable independently of Groove Off', () => {
+  const { sb } = loadEngine();
+  sb.groove(999); eq(sb.P.groove, 36);
+  sb.groove(-5); eq(sb.P.groove, 0);
+  sb.grooveamount(999); eq(sb.P.grooveamount, 200);
+  sb.grooveamount(-1); eq(sb.P.grooveamount, 0);
+  sb.groovequantize(101); eq(sb.P.groovequantize, 100);
+  sb.groovevelocity(-999); eq(sb.P.groovevelocity, -100);
+  sb.groovevelocity(101); eq(sb.P.groovevelocity, 100);
+  sb.grooverandom(200); eq(sb.P.grooverandom, 100);
+  sb.grooverandom(-2); eq(sb.P.grooverandom, 0);
+  sb.groovebase(99); eq(sb.P.groovebase, 4);
+  sb.groovebase(-1); eq(sb.P.groovebase, 0);
 });
 
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');

@@ -3,7 +3,7 @@
  * Test natywnych presetow Ableton .adv dla Metamorphosis.
  *
  * Sprawdza presets.json, pliki presets/*.adv (gzip + XML MxDeviceMidiEffect),
- * pelny schemat 23 parametrow, wartości Manual, referencje PatchSlot/LastPresetRef
+ * pelny schemat 29 parametrow, wartości Manual, referencje PatchSlot/LastPresetRef
  * oraz podstawowe wlasnosci muzyczne przez docs/model.js (w tym Block i akcent).
  *
  * Usage: node test_metamorphosis_presets.js
@@ -87,7 +87,7 @@ function withParams(preset) {
 }
 
 // ---------------------------------------------------------------- definitions / files
-test('presets.json: 12 presets, ids 01..12, unique ASCII names, 23 params', () => {
+test('presets.json: 12 presets, ids 01..12, unique ASCII names, 29 params', () => {
   assert.strictEqual(defs.device, 'Metamorphosis');
   assert.strictEqual(presets.length, 12);
   const ids = new Set(), names = new Set();
@@ -113,7 +113,7 @@ test('presets/: template + exactly 12 generated .adv files', () => {
   assert.deepStrictEqual(actual, expected);
   const template = readAdv(TEMPLATE);
   assert.ok(template.isMxDevice);
-  assert.strictEqual(template.params.length, 23);
+  assert.strictEqual(template.params.length, 29);
 });
 
 // ---------------------------------------------------------------- each preset
@@ -121,7 +121,7 @@ for (const preset of presets) {
   test('adv ' + preset.id + ' ' + preset.name + ': XML, schema and values', () => {
     const file = path.join(PRESETS_DIR, filenameOf(preset));
     const adv = readAdv(file);
-    assert.strictEqual(adv.params.length, 23, '23 parameters');
+    assert.strictEqual(adv.params.length, 29, '29 parameters');
     assert.ok(adv.isMxDevice, 'MxDeviceMidiEffect');
     assert.ok(/^<\?xml/.test(adv.xml));
     assert.strictEqual(adv.patchRel, REL_PATCH, 'PatchSlot relative path');
@@ -246,6 +246,23 @@ test('process presets: Additive Bloom 2->6 over 8 bars, Subtractive Tide 6->2 ov
   const bar4Step = M.evaluateStep(can, [52, 55, 59, 64], 'B', Math.ceil(4 * 4 / M.rateBeats(can.brate, can.bratemode)), 120, 4);
   const bar0Step = M.evaluateStep(can, [52, 55, 59, 64], 'B', 0, 120, 4);
   assert.strictEqual(bar4Step.patternStep % 4, bar0Step.patternStep % 4);
+});
+
+test('all 12 presets keep neutral groove defaults (behavior unchanged)', () => {
+  for (const p of presets) {
+    assert.strictEqual(p.params.groove, 0, p.id + ' Groove Off');
+    assert.strictEqual(p.params.grooveamount, 100, p.id + ' Amount 100');
+    assert.strictEqual(p.params.groovequantize, 0, p.id + ' Quantize 0');
+    assert.strictEqual(p.params.groovevelocity, 0, p.id + ' Velocity 0');
+    assert.strictEqual(p.params.grooverandom, 0, p.id + ' Random 0');
+    assert.strictEqual(p.params.groovebase, 0, p.id + ' Base Auto');
+  }
+  // 29 parametrow w kazdym pliku .adv (6 nowych na koncu, za Hold)
+  const adv = readAdv(path.join(PRESETS_DIR, filenameOf(presets[0])));
+  assert.deepStrictEqual(adv.params.slice(23).map(p => p.name),
+    ['Groove', 'Groove Amount', 'Groove Quantize', 'Groove Velocity', 'Groove Random', 'Groove Base']);
+  assert.strictEqual(adv.params[23].options.length, 37);
+  assert.deepStrictEqual(adv.params[28].options, ['Auto', '1/4', '1/8', '1/16', '1/32']);
 });
 
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');

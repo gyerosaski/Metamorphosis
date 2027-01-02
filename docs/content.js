@@ -37,7 +37,13 @@
     boct: ['Transpozycja oktawowa głosu B', 'Przesuwa głos B w górę lub w dół o wybraną liczbę oktaw: od -2 do +2. Wartość 0 pozostawia nuty na pierwotnej wysokości.'],
     velocity: ['Bazowe velocity nut', 'Ustawia podstawowe velocity generowanych nut: od 1 do 127. Do tej wartości dodawany jest Accent, gdy nuta wypada na pierwszym stopniu drabiny.'],
     accent: ['Akcent pierwszego stopnia', 'Ustawia wartość dodawaną do velocity, gdy grany jest pierwszy stopień drabiny: od 0 do 40. Wartość 0 wyłącza akcentowanie.'],
-    hold: ['Podtrzymanie akordu', 'Włącza podtrzymanie: po puszczeniu klawiszy arpeggio gra dalej zapamiętany akord. Kolejny klawisz po puszczeniu wszystkich nut zastępuje akord, a gdy trzymasz jakiś klawisz, nowe nuty dodają się, a powtórzone usuwają.']
+    hold: ['Podtrzymanie akordu', 'Włącza podtrzymanie: po puszczeniu klawiszy arpeggio gra dalej zapamiętany akord. Kolejny klawisz po puszczeniu wszystkich nut zastępuje akord, a gdy trzymasz jakiś klawisz, nowe nuty dodają się, a powtórzone usuwają.'],
+    groove: ['Wybór szablonu groove\'u', 'Wybiera szablon rytmiczny z biblioteki Grooves From Mars albo Off. Szablon przesuwa czasy nut i może modyfikować velocity; działa globalnie na oba głosy.'],
+    grooveamount: ['Siła groove\'u', 'Skaluje odchyłki czasowe, random i velocity z szablonu: 0% wyłącza efekt, 100% gra go w pełni, a wartości do 200% mocniej przesuwają nuty.'],
+    groovequantize: ['Kwantyzacja przed groove\'em', 'Ściąga nuty do najbliższego slotu siatki Base, zanim zadziała szablon: 0% zostawia oryginalny rytm, a 100% całkowicie kwantyzuje do wybranej siatki.'],
+    groovevelocity: ['Wpływ velocity szablonu', 'Określa, jak mocno profil velocity szablonu zmienia głośność nut: wartości dodatnie wzmacniają akcenty, ujemne je odwracają, a 0% wyłącza wpływ.'],
+    grooverandom: ['Humanizacja rytmu', 'Dodaje deterministyczne losowe odchylenie czasowe każdemu krokowi, do połowy kroku Base przy 100%. Wartość 0% gra idealnie równo, a podgląd zgadza się z playbackiem.'],
+    groovebase: ['Siatka odniesienia groove\'u', 'Wybiera siatkę, względem której liczony jest szablon i kwantyzacja: Auto używa naturalnej siatki szablonu (1/8 lub 1/16), a pozostałe opcje wymuszają 1/4, 1/8, 1/16 lub 1/32.']
   };
 
   M.PARAMS.forEach(function (p) {
@@ -58,36 +64,41 @@
       evolvebars: [443, 8, 50, 47], driftbars: [508, 8, 50, 47], driftsteps: [579, 8, 48, 47],
       velocity: [642, 8, 48, 47], accent: [705, 8, 48, 47],
       aoffset: [579, 60, 48, 47], agate: [642, 60, 48, 47], aoct: [705, 60, 48, 47],
-      boffset: [579, 112, 48, 47], bgate: [642, 112, 48, 47], boct: [705, 112, 48, 47]
+      boffset: [579, 112, 48, 47], bgate: [642, 112, 48, 47], boct: [705, 112, 48, 47],
+      grooveamount: [248, 94, 55, 58], groovequantize: [398, 94, 55, 58],
+      groovevelocity: [548, 94, 55, 58], grooverandom: [698, 94, 55, 58]
     },
     menus: {
       arate: [310, 77, 52, 20], ashape: [500, 77, 64, 20],
-      brate: [310, 129, 52, 20], bshape: [500, 129, 64, 20]
+      brate: [310, 129, 52, 20], bshape: [500, 129, 64, 20],
+      groove: [248, 30, 340, 22]
     },
     tabs: {
-      aratemode: [377, 77, 108, 20], bratemode: [377, 129, 108, 20]
+      aratemode: [377, 77, 108, 20], bratemode: [377, 129, 108, 20],
+      groovebase: [603, 30, 150, 22]
     },
     toggles: {
-      aon: [273, 76, 22, 22], bon: [273, 128, 22, 22], hold: [164, 14, 64, 18]
+      aon: [273, 76, 22, 22], bon: [273, 128, 22, 22], hold: [180, 14, 48, 18]
     },
-    viewTabs: { pattern: [16, 14, 56, 18], ladder: [76, 14, 56, 18] },
+    viewTabs: { pattern: [16, 14, 52, 18], ladder: [72, 14, 50, 18], groove: [126, 14, 50, 18] },
     captions: [
       [248, 79, 10, 16], [310, 61, 52, 14], [377, 61, 108, 14], [500, 61, 64, 14],
       [248, 131, 10, 16], [310, 113, 52, 14], [377, 113, 108, 14], [500, 113, 64, 14]
     ],
-    separators: { h: [[248, 58, 505, 2], [248, 110, 505, 2], [248, 162, 505, 2]], v: [634, 8, 2, 47] },
+    grooveCaptions: [[248, 12, 340, 15], [603, 12, 150, 14]],
+    separators: { h: [[248, 58, 505, 2], [248, 110, 505, 2], [248, 162, 505, 2]], groove: [248, 70, 505, 1], v: [634, 8, 2, 47] },
     bars: { a: { full: [243, 61, 1, 45], half: [[242, 61, 1, 45], [244, 61, 1, 45]] }, b: { full: [243, 113, 1, 45], half: [[242, 113, 1, 45], [244, 113, 1, 45]] } }
   };
 
   var VIEWS = [
     {
-      id: 'lcd', num: 1, title: 'Well LCD', short: 'Pattern / Ladder',
+      id: 'lcd', num: 1, title: 'Well LCD', short: 'Pattern / Ladder / Groove',
       region: [8, 8, 228, 152], zoomable: true,
-      info: 'Panel urządzenia: przebieg nut w czasie albo drabina akordu.',
-      lead: 'Dwa widoki tego samego panelu: Pattern pokazuje historię i podgląd przebiegu, Ladder — stopnie akordu i ostatnio zagrane nuty A/B. Domyślnie otwarty jest Pattern.',
-      body: 'Pattern rysuje okno 1 taktu: w trakcie gry lewa połowa to historia zagranych nut z ostatniego pół taktu, a prawa — podgląd nadchodzącego pół taktu. Po zatrzymaniu widać podgląd pierwszego taktu. Ladder buduje wizualną drabinę z trzymanego akordu (akord × Octaves). Jasne kafle to aktywne stopnie, ciemne — nieaktywne; żółty znacznik pod kaflem należy do głosu A, cyjanowy nad kaflem do B. W stopce zobaczysz Idle albo Run · BPM oraz licznik intro k/pre lub bar c/L.',
+      info: 'Panel urządzenia: przebieg nut w czasie, drabina akordu albo wykres groove\'u.',
+      lead: 'Trzy widoki tego samego panelu: Pattern pokazuje historię i podgląd przebiegu, Ladder — stopnie akordu i ostatnio zagrane nuty A/B, a Groove — odchyłki czasowe wybranego szablonu. Domyślnie otwarty jest Pattern.',
+      body: 'Pattern rysuje okno 1 taktu: w trakcie gry lewa połowa to historia zagranych nut z ostatniego pół taktu, a prawa — podgląd nadchodzącego pół taktu. Po zatrzymaniu widać podgląd pierwszego taktu. Ladder buduje wizualną drabinę z trzymanego akordu (akord × Octaves). Jasne kafle to aktywne stopnie, ciemne — nieaktywne; żółty znacznik pod kaflem należy do głosu A, cyjanowy nad kaflem do B. Groove pokazuje neutralny wykres odchyłek czasowych szablonu w jego pętli (w górę — nuta później, w dół — wcześniej) i przełącza prawą stronę panelu na kontrolki groove\'u. W stopce zobaczysz Idle albo Run · BPM oraz licznik intro k/pre lub bar c/L.',
       tips: [
-        'Kliknij zakładkę Pattern albo Ladder również w powiększeniu LCD.',
+        'Kliknij zakładkę Pattern, Ladder albo Groove również w powiększeniu LCD.',
         'W trybie podglądu (po zatrzymaniu) LCD pokazuje symulowany akord z pozycji playheada; w Live akord jest trzymany tylko wtedy, gdy gra klip.',
         'Block rysuje kilka nut w tej samej kolumnie — to jeden krok, nie kilka kolejnych.',
         'Hold w nagłówku LCD podtrzymuje akord po puszczeniu klawiszy; wyłączenie Hold zatrzymuje zapamiętany przebieg.'
@@ -185,6 +196,21 @@
         'Po zatrzymaniu dolna rolka pokazuje podgląd od początku klipu.'
       ],
       controls: []
+    },
+    {
+      id: 'groove', num: 9, title: 'Groove', short: 'szablon · Amount · Base', zoomable: true,
+      region: [248, 8, 505, 152],
+      info: 'Groove: szablon rytmiczny, siła, kwantyzacja, velocity, humanizacja i siatka.',
+      lead: 'Strona Groove (zakładka Groove w LCD) pozwala nałożyć na oba głosy rytmiczne czucie z biblioteki Grooves From Mars: 36 szablon?w z 11 maszyn, od prostych swingów po nieregularne pattern feels i profile velocity CR-78.',
+      body: 'Groove wybiera szablon (Off wyłącza efekt). Amount skaluje odchyłki czasowe, random i velocity (0–200%). Quantize ściąga nuty do najbliższego slotu siatki Base przed groove\'em. Velocity wzmacnia lub odwraca profil velocity szablonu (−100…+100%), a Random dodaje deterministyczną humanizację do połowy kroku Base. Base = Auto używa naturalnej siatki szablonu; ręcznie można wymusić 1/4, 1/8, 1/16 lub 1/32. Groove działa globalnie na A i B, a pętla szablonu jest wliczana w cykl licznika bar c/L.',
+      formula: 'onset = onset + Quantize·(anchor − onset) + Amount·offset(anchor) + Random\nanchor = najbliższy slot siatki Base; offset liczony z pętli szablonu (16 beatów)',
+      tips: [
+        'Przy Amount 0% szablon nie przesuwa nut; Quantize nadal działa, jeśli jest większy od zera.',
+        'Swing 16-stkowy nie zmienia nut na siatce 1/8 — wybierz nuty 1/16 albo ustaw Base na 1/16.',
+        'Szablony CR-78 16 Vel mają profil velocity; ustaw Velocity powyżej 0%, aby go usłyszeć.',
+        'Random jest deterministyczny: podgląd w Pattern i dźwięk zgadzają się, a każdy cykl ma inne drobne odchylenia.'
+      ],
+      controls: ['groove', 'grooveamount', 'groovequantize', 'groovevelocity', 'grooverandom', 'groovebase']
     }
   ];
 

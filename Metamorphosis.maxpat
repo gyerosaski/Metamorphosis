@@ -110,8 +110,9 @@
 					"id": "engine_js",
 					"maxclass": "newobj",
 					"numinlets": 1,
-					"numoutlets": 2,
+					"numoutlets": 3,
 					"outlettype": [
+						"",
 						"",
 						""
 					],
@@ -138,6 +139,24 @@
 						20.0
 					],
 					"text": "midiout"
+				}
+			},
+			{
+				"box": {
+					"id": "ui_visibility",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						120.0,
+						300.0,
+						90.0,
+						20.0
+					],
+					"text": "thispatcher"
 				}
 			},
 			{
@@ -2143,14 +2162,14 @@
 					"patching_rect": [
 						182.0,
 						488.0,
-						64.0,
+						48.0,
 						18.0
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						164.0,
+						180.0,
 						14.0,
-						64.0,
+						48.0,
 						18.0
 					],
 					"rounded": 2.0,
@@ -2289,6 +2308,585 @@
 			},
 			{
 				"box": {
+					"annotation": "Wybiera szablon rytmiczny z biblioteki Grooves From Mars albo Off. Szablon przesuwa czasy nut i może modyfikować velocity; działa globalnie na oba głosy.",
+					"annotation_name": "Wybór szablonu groove'u",
+					"appearance": 0,
+					"fontname": "Ableton Sans Small",
+					"fontsize": 10.0,
+					"id": "menu-46",
+					"maxclass": "live.menu",
+					"numinlets": 1,
+					"numoutlets": 3,
+					"outlettype": [
+						"",
+						"",
+						"float"
+					],
+					"parameter_enable": 1,
+					"patching_rect": [
+						258.0,
+						488.0,
+						340.0,
+						22.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						248.0,
+						30.0,
+						340.0,
+						22.0
+					],
+					"saved_attribute_attributes": {
+						"valueof": {
+							"parameter_initial": [
+								0
+							],
+							"parameter_initial_enable": 1,
+							"parameter_longname": "Groove",
+							"parameter_modmode": 0,
+							"parameter_mmin": 0.0,
+							"parameter_mmax": 36.0,
+							"parameter_order": 23,
+							"parameter_shortname": "Groove",
+							"parameter_type": 2,
+							"parameter_unitstyle": 0.0,
+							"parameter_enum": [
+								"Off",
+								"MPC-1 16 Human",
+								"RZ-1 16 Straight",
+								"909 16 Shuffle 3",
+								"909 16 Shuffle 5",
+								"MPC3000 16 Swing 54",
+								"MPC3000 16 Swing 60",
+								"MPC3000 16 Swing 66",
+								"SP 1200 16 Swing 58",
+								"SP 1200 16 Swing 67",
+								"LinnDrum 16 Swing C",
+								"LinnDrum 16 Swing E",
+								"R8 16 Swing 02",
+								"Digitakt 16 Swing 70",
+								"Tempest 16 Swing 66",
+								"LinnDrum 8 Swing B",
+								"LinnDrum 8 Swing D",
+								"LinnDrum 8 Swing F",
+								"Drumulator 8 Swing 67",
+								"MPC3000 16T",
+								"MPC3000 8T",
+								"R8 16T",
+								"R8 8T Swing 02",
+								"909 16T",
+								"R8 4ths 16 10",
+								"R8 4ths 16 13",
+								"R8 4ths 16 17",
+								"R8 8ths 16 02",
+								"R8 12ths 8T 01",
+								"LinnDrum Swing B 16+32T",
+								"LinnDrum 8T + Swing B",
+								"CR-78 16 Vel 01",
+								"CR-78 16 Vel 03",
+								"CR-78 16 Vel 06",
+								"CR-78 16 Vel 09",
+								"CR-78 16 Vel 12",
+								"CR-78 16 Vel 14"
+							]
+						},
+						"tricolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						},
+						"focusbordercolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						}
+					},
+					"varname": "param_groove",
+					"hidden": 1,
+					"tricolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					],
+					"focusbordercolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-47",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						860.0,
+						574.0,
+						110.0,
+						20.0
+					],
+					"text": "prepend groove"
+				}
+			},
+			{
+				"box": {
+					"annotation": "Skaluje odchyłki czasowe, random i velocity z szablonu: 0% wyłącza efekt, 100% gra go w pełni, a wartości do 200% mocniej przesuwają nuty.",
+					"annotation_name": "Siła groove'u",
+					"appearance": 0,
+					"id": "dial-48",
+					"maxclass": "live.dial",
+					"needlemode": 1,
+					"numinlets": 1,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						"float"
+					],
+					"parameter_enable": 1,
+					"patching_rect": [
+						334.0,
+						488.0,
+						48.0,
+						47.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						248.0,
+						94.0,
+						55.0,
+						58.0
+					],
+					"saved_attribute_attributes": {
+						"valueof": {
+							"parameter_initial": [
+								100
+							],
+							"parameter_initial_enable": 1,
+							"parameter_longname": "Groove Amount",
+							"parameter_modmode": 0,
+							"parameter_mmin": 0.0,
+							"parameter_mmax": 200.0,
+							"parameter_order": 24,
+							"parameter_shortname": "Amount",
+							"parameter_type": 1,
+							"parameter_unitstyle": 5.0
+						},
+						"dialcolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						},
+						"activedialcolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						}
+					},
+					"varname": "param_grooveamount",
+					"hidden": 1,
+					"dialcolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					],
+					"activedialcolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-49",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						20.0,
+						622.0,
+						110.0,
+						20.0
+					],
+					"text": "prepend grooveamount"
+				}
+			},
+			{
+				"box": {
+					"annotation": "Ściąga nuty do najbliższego slotu siatki Base, zanim zadziała szablon: 0% zostawia oryginalny rytm, a 100% całkowicie kwantyzuje do wybranej siatki.",
+					"annotation_name": "Kwantyzacja przed groove'em",
+					"appearance": 0,
+					"id": "dial-50",
+					"maxclass": "live.dial",
+					"needlemode": 1,
+					"numinlets": 1,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						"float"
+					],
+					"parameter_enable": 1,
+					"patching_rect": [
+						410.0,
+						488.0,
+						48.0,
+						47.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						398.0,
+						94.0,
+						55.0,
+						58.0
+					],
+					"saved_attribute_attributes": {
+						"valueof": {
+							"parameter_initial": [
+								0
+							],
+							"parameter_initial_enable": 1,
+							"parameter_longname": "Groove Quantize",
+							"parameter_modmode": 0,
+							"parameter_mmin": 0.0,
+							"parameter_mmax": 100.0,
+							"parameter_order": 25,
+							"parameter_shortname": "Quantize",
+							"parameter_type": 1,
+							"parameter_unitstyle": 5.0
+						},
+						"dialcolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						},
+						"activedialcolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						}
+					},
+					"varname": "param_groovequantize",
+					"hidden": 1,
+					"dialcolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					],
+					"activedialcolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-51",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						300.0,
+						670.0,
+						110.0,
+						20.0
+					],
+					"text": "prepend groovequantize"
+				}
+			},
+			{
+				"box": {
+					"annotation": "Określa, jak mocno profil velocity szablonu zmienia głośność nut: wartości dodatnie wzmacniają akcenty, ujemne je odwracają, a 0% wyłącza wpływ.",
+					"annotation_name": "Wpływ velocity szablonu",
+					"appearance": 0,
+					"id": "dial-52",
+					"maxclass": "live.dial",
+					"needlemode": 2,
+					"numinlets": 1,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						"float"
+					],
+					"parameter_enable": 1,
+					"patching_rect": [
+						486.0,
+						488.0,
+						48.0,
+						47.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						548.0,
+						94.0,
+						55.0,
+						58.0
+					],
+					"saved_attribute_attributes": {
+						"valueof": {
+							"parameter_initial": [
+								0
+							],
+							"parameter_initial_enable": 1,
+							"parameter_longname": "Groove Velocity",
+							"parameter_modmode": 0,
+							"parameter_mmin": -100.0,
+							"parameter_mmax": 100.0,
+							"parameter_order": 26,
+							"parameter_shortname": "Velocity",
+							"parameter_type": 1,
+							"parameter_unitstyle": 5.0
+						},
+						"dialcolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						},
+						"activedialcolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						}
+					},
+					"varname": "param_groovevelocity",
+					"hidden": 1,
+					"dialcolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					],
+					"activedialcolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-53",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						580.0,
+						718.0,
+						110.0,
+						20.0
+					],
+					"text": "prepend groovevelocity"
+				}
+			},
+			{
+				"box": {
+					"annotation": "Dodaje deterministyczne losowe odchylenie czasowe każdemu krokowi, do połowy kroku Base przy 100%. Wartość 0% gra idealnie równo, a podgląd zgadza się z playbackiem.",
+					"annotation_name": "Humanizacja rytmu",
+					"appearance": 0,
+					"id": "dial-54",
+					"maxclass": "live.dial",
+					"needlemode": 1,
+					"numinlets": 1,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						"float"
+					],
+					"parameter_enable": 1,
+					"patching_rect": [
+						562.0,
+						488.0,
+						48.0,
+						47.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						698.0,
+						94.0,
+						55.0,
+						58.0
+					],
+					"saved_attribute_attributes": {
+						"valueof": {
+							"parameter_initial": [
+								0
+							],
+							"parameter_initial_enable": 1,
+							"parameter_longname": "Groove Random",
+							"parameter_modmode": 0,
+							"parameter_mmin": 0.0,
+							"parameter_mmax": 100.0,
+							"parameter_order": 27,
+							"parameter_shortname": "Random",
+							"parameter_type": 1,
+							"parameter_unitstyle": 5.0
+						},
+						"dialcolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						},
+						"activedialcolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						}
+					},
+					"varname": "param_grooverandom",
+					"hidden": 1,
+					"dialcolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					],
+					"activedialcolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-55",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						860.0,
+						766.0,
+						110.0,
+						20.0
+					],
+					"text": "prepend grooverandom"
+				}
+			},
+			{
+				"box": {
+					"annotation": "Wybiera siatkę, względem której liczony jest szablon i kwantyzacja: Auto używa naturalnej siatki szablonu (1/8 lub 1/16), a pozostałe opcje wymuszają 1/4, 1/8, 1/16 lub 1/32.",
+					"annotation_name": "Siatka odniesienia groove'u",
+					"appearance": 0,
+					"fontname": "Ableton Sans Small",
+					"fontsize": 8.0,
+					"id": "tab-56",
+					"maxclass": "live.tab",
+					"mode": 0,
+					"multiline": 0,
+					"num_lines_patching": 1,
+					"num_lines_presentation": 1,
+					"numinlets": 1,
+					"numoutlets": 3,
+					"outlettype": [
+						"",
+						"",
+						"float"
+					],
+					"parameter_enable": 1,
+					"patching_rect": [
+						30.0,
+						616.0,
+						150.0,
+						22.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						603.0,
+						30.0,
+						150.0,
+						22.0
+					],
+					"rounded": 2.0,
+					"saved_attribute_attributes": {
+						"valueof": {
+							"parameter_initial": [
+								0
+							],
+							"parameter_initial_enable": 1,
+							"parameter_longname": "Groove Base",
+							"parameter_modmode": 0,
+							"parameter_mmin": 0.0,
+							"parameter_mmax": 4.0,
+							"parameter_order": 28,
+							"parameter_shortname": "Base",
+							"parameter_type": 2,
+							"parameter_unitstyle": 0.0,
+							"parameter_enum": [
+								"Auto",
+								"1/4",
+								"1/8",
+								"1/16",
+								"1/32"
+							]
+						},
+						"bgoncolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						},
+						"activebgoncolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						},
+						"focusbordercolor": {
+							"expression": "themecolor.live_control_fg_off_zombie"
+						},
+						"textoncolor": {
+							"expression": "themecolor.live_lcd_bg"
+						}
+					},
+					"spacing_x": 0.0,
+					"spacing_y": 0.0,
+					"varname": "param_groovebase",
+					"hidden": 1,
+					"bgoncolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					],
+					"activebgoncolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					],
+					"focusbordercolor": [
+						0.42,
+						0.42,
+						0.42,
+						1.0
+					],
+					"textoncolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "obj-57",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						20.0,
+						814.0,
+						110.0,
+						20.0
+					],
+					"text": "prepend groovebase"
+				}
+			},
+			{
+				"box": {
 					"fontname": "Ableton Sans Small Bold",
 					"fontsize": 11.0,
 					"id": "cap_a_on",
@@ -2297,7 +2895,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						248.0,
-						560.0,
+						580.0,
 						10.0,
 						16.0
 					],
@@ -2335,7 +2933,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						310.0,
-						580.0,
+						600.0,
 						52.0,
 						14.0
 					],
@@ -2373,7 +2971,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						377.0,
-						600.0,
+						620.0,
 						108.0,
 						14.0
 					],
@@ -2411,7 +3009,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						500.0,
-						620.0,
+						640.0,
 						64.0,
 						14.0
 					],
@@ -2449,7 +3047,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						248.0,
-						640.0,
+						660.0,
 						10.0,
 						16.0
 					],
@@ -2487,7 +3085,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						310.0,
-						660.0,
+						680.0,
 						52.0,
 						14.0
 					],
@@ -2525,7 +3123,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						377.0,
-						680.0,
+						700.0,
 						108.0,
 						14.0
 					],
@@ -2563,7 +3161,7 @@
 					"numoutlets": 0,
 					"patching_rect": [
 						500.0,
-						700.0,
+						480.0,
 						64.0,
 						14.0
 					],
@@ -2593,6 +3191,84 @@
 			},
 			{
 				"box": {
+					"fontname": "Ableton Sans Small",
+					"fontsize": 9.0,
+					"id": "cap_groove",
+					"maxclass": "live.comment",
+					"numinlets": 0,
+					"numoutlets": 0,
+					"patching_rect": [
+						248.0,
+						500.0,
+						340.0,
+						15.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						248.0,
+						12.0,
+						340.0,
+						15.0
+					],
+					"saved_attribute_attributes": {
+						"textcolor": {
+							"expression": "themecolor.live_control_fg"
+						}
+					},
+					"suppressinlet": 1,
+					"text": "Groove",
+					"textcolor": [
+						0.71,
+						0.71,
+						0.71,
+						1.0
+					],
+					"textjustification": 0,
+					"varname": "cap_groove",
+					"hidden": 1
+				}
+			},
+			{
+				"box": {
+					"fontname": "Ableton Sans Small",
+					"fontsize": 9.0,
+					"id": "cap_groove_base",
+					"maxclass": "live.comment",
+					"numinlets": 0,
+					"numoutlets": 0,
+					"patching_rect": [
+						603.0,
+						520.0,
+						150.0,
+						14.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						603.0,
+						12.0,
+						150.0,
+						14.0
+					],
+					"saved_attribute_attributes": {
+						"textcolor": {
+							"expression": "themecolor.live_control_fg"
+						}
+					},
+					"suppressinlet": 1,
+					"text": "Base",
+					"textcolor": [
+						0.71,
+						0.71,
+						0.71,
+						1.0
+					],
+					"textjustification": 0,
+					"varname": "cap_groove_base",
+					"hidden": 1
+				}
+			},
+			{
+				"box": {
 					"border": 1.0,
 					"id": "sep_process_voice_a",
 					"ignoreclick": 1,
@@ -2609,7 +3285,7 @@
 					"orientation": 1,
 					"patching_rect": [
 						248.0,
-						620.0,
+						572.0,
 						505.0,
 						1.0
 					],
@@ -2646,7 +3322,7 @@
 					"orientation": 1,
 					"patching_rect": [
 						248.0,
-						620.0,
+						572.0,
 						505.0,
 						1.0
 					],
@@ -2683,7 +3359,7 @@
 					"orientation": 1,
 					"patching_rect": [
 						248.0,
-						620.0,
+						572.0,
 						505.0,
 						1.0
 					],
@@ -2720,7 +3396,7 @@
 					"orientation": 0,
 					"patching_rect": [
 						627.0,
-						620.0,
+						572.0,
 						16.0,
 						47.0
 					],
@@ -2757,7 +3433,7 @@
 					"orientation": 0,
 					"patching_rect": [
 						241.0,
-						620.0,
+						572.0,
 						2.0,
 						45.0
 					],
@@ -2794,7 +3470,7 @@
 					"orientation": 0,
 					"patching_rect": [
 						241.0,
-						620.0,
+						572.0,
 						2.0,
 						45.0
 					],
@@ -2811,6 +3487,44 @@
 						}
 					},
 					"varname": "bar_voice_b"
+				}
+			},
+			{
+				"box": {
+					"border": 1.0,
+					"id": "sep_groove_mid",
+					"ignoreclick": 1,
+					"justification": 1,
+					"linecolor": [
+						0.3,
+						0.3,
+						0.3,
+						1.0
+					],
+					"maxclass": "live.line",
+					"numinlets": 1,
+					"numoutlets": 0,
+					"orientation": 1,
+					"patching_rect": [
+						248.0,
+						572.0,
+						505.0,
+						1.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						248.0,
+						70.0,
+						505.0,
+						1.0
+					],
+					"saved_attribute_attributes": {
+						"linecolor": {
+							"expression": "themecolor.live_surface_frame"
+						}
+					},
+					"varname": "sep_groove_mid",
+					"hidden": 1
 				}
 			},
 			{
@@ -2840,7 +3554,7 @@
 					"presentation_rect": [
 						16.0,
 						14.0,
-						56.0,
+						52.0,
 						18.0
 					],
 					"rounded": 0.0,
@@ -2855,7 +3569,7 @@
 							"parameter_initial": [
 								1
 							],
-							"parameter_order": 23,
+							"parameter_order": 29,
 							"parameter_modmode": 0,
 							"parameter_unitstyle": 0.0,
 							"parameter_enum": [
@@ -2985,9 +3699,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						76.0,
+						72.0,
 						14.0,
-						56.0,
+						50.0,
 						18.0
 					],
 					"rounded": 0.0,
@@ -3002,7 +3716,7 @@
 							"parameter_initial": [
 								0
 							],
-							"parameter_order": 24,
+							"parameter_order": 30,
 							"parameter_modmode": 0,
 							"parameter_unitstyle": 0.0,
 							"parameter_enum": [
@@ -3109,57 +3823,167 @@
 			},
 			{
 				"box": {
-					"id": "obj-46",
-					"maxclass": "newobj",
-					"numinlets": 1,
-					"numoutlets": 1,
-					"outlettype": [
-						""
-					],
-					"patching_rect": [
-						720.0,
-						550.0,
-						110.0,
-						20.0
-					],
-					"text": "prepend viewladder"
-				}
-			},
-			{
-				"box": {
-					"id": "obj-47",
-					"maxclass": "newobj",
-					"numinlets": 1,
-					"numoutlets": 1,
-					"outlettype": [
-						""
-					],
-					"patching_rect": [
-						860.0,
-						574.0,
-						110.0,
-						20.0
-					],
-					"text": "prepend viewpattern"
-				}
-			},
-			{
-				"box": {
-					"id": "sel_view_ladder",
-					"maxclass": "newobj",
+					"annotation": "Przełącza panel na kontrolki groove'u i wykres odchyłek czasowych wybranego szablonu z podglądem pętli i playheadem.",
+					"annotation_name": "Widok groove'u",
+					"appearance": 0,
+					"fontname": "Ableton Sans Small",
+					"fontsize": 9.0,
+					"id": "view_groove",
+					"maxclass": "live.text",
+					"mode": 1,
 					"numinlets": 1,
 					"numoutlets": 2,
 					"outlettype": [
 						"",
 						""
 					],
+					"parameter_enable": 1,
 					"patching_rect": [
-						640.0,
-						640.0,
-						90.0,
+						510.0,
+						500.0,
+						56.0,
+						18.0
+					],
+					"presentation": 1,
+					"presentation_rect": [
+						126.0,
+						14.0,
+						50.0,
+						18.0
+					],
+					"rounded": 0.0,
+					"saved_attribute_attributes": {
+						"valueof": {
+							"parameter_longname": "View Groove",
+							"parameter_shortname": "Groove",
+							"parameter_type": 2,
+							"parameter_mmin": 0.0,
+							"parameter_mmax": 1.0,
+							"parameter_initial_enable": 1,
+							"parameter_initial": [
+								0
+							],
+							"parameter_order": 31,
+							"parameter_modmode": 0,
+							"parameter_unitstyle": 0.0,
+							"parameter_enum": [
+								"Off",
+								"On"
+							],
+							"parameter_invisible": 1
+						},
+						"bgcolor": {
+							"expression": "themecolor.live_lcd_bg"
+						},
+						"activebgcolor": {
+							"expression": "themecolor.live_lcd_bg"
+						},
+						"bgoncolor": {
+							"expression": "themecolor.live_lcd_bg"
+						},
+						"activebgoncolor": {
+							"expression": "themecolor.live_lcd_bg"
+						},
+						"bordercolor": {
+							"expression": "themecolor.live_lcd_bg"
+						},
+						"focusbordercolor": {
+							"expression": "themecolor.live_lcd_bg"
+						},
+						"textcolor": {
+							"expression": "themecolor.live_lcd_control_fg_zombie"
+						},
+						"activetextcolor": {
+							"expression": "themecolor.live_lcd_control_fg_zombie"
+						},
+						"textoffcolor": {
+							"expression": "themecolor.live_lcd_control_fg_zombie"
+						},
+						"activetextoncolor": {
+							"expression": "themecolor.live_lcd_title"
+						}
+					},
+					"text": "Groove",
+					"texton": "Groove",
+					"varname": "view_groove",
+					"bgcolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					],
+					"activebgcolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					],
+					"bgoncolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					],
+					"activebgoncolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					],
+					"bordercolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					],
+					"focusbordercolor": [
+						0.059,
+						0.059,
+						0.059,
+						1.0
+					],
+					"textcolor": [
+						0.549,
+						0.549,
+						0.549,
+						1.0
+					],
+					"activetextcolor": [
+						0.549,
+						0.549,
+						0.549,
+						1.0
+					],
+					"textoffcolor": [
+						0.549,
+						0.549,
+						0.549,
+						1.0
+					],
+					"activetextoncolor": [
+						0.71,
+						0.71,
+						0.71,
+						1.0
+					]
+				}
+			},
+			{
+				"box": {
+					"id": "prep_view_pattern",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						1140.0,
+						700.0,
+						120.0,
 						20.0
 					],
-					"text": "select 0 1"
+					"text": "prepend viewpattern"
 				}
 			},
 			{
@@ -3173,48 +3997,12 @@
 						""
 					],
 					"patching_rect": [
-						740.0,
 						640.0,
+						822.0,
 						90.0,
 						20.0
 					],
 					"text": "select 0 1"
-				}
-			},
-			{
-				"box": {
-					"id": "msg_view_ladder_restore",
-					"maxclass": "message",
-					"numinlets": 1,
-					"numoutlets": 1,
-					"outlettype": [
-						""
-					],
-					"patching_rect": [
-						820.0,
-						864.0,
-						80.0,
-						20.0
-					],
-					"text": "set 1"
-				}
-			},
-			{
-				"box": {
-					"id": "msg_view_pattern_off",
-					"maxclass": "message",
-					"numinlets": 1,
-					"numoutlets": 1,
-					"outlettype": [
-						""
-					],
-					"patching_rect": [
-						820.0,
-						864.0,
-						80.0,
-						20.0
-					],
-					"text": "set 0"
 				}
 			},
 			{
@@ -3228,7 +4016,7 @@
 					],
 					"patching_rect": [
 						820.0,
-						864.0,
+						816.0,
 						80.0,
 						20.0
 					],
@@ -3237,7 +4025,7 @@
 			},
 			{
 				"box": {
-					"id": "msg_view_ladder_off",
+					"id": "msg_view_ladder_off_by_pattern",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -3246,7 +4034,25 @@
 					],
 					"patching_rect": [
 						820.0,
-						864.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "set 0"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_view_groove_off_by_pattern",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
 						80.0,
 						20.0
 					],
@@ -3264,11 +4070,102 @@
 					],
 					"patching_rect": [
 						820.0,
-						864.0,
+						816.0,
 						80.0,
 						20.0
 					],
 					"text": "set 1"
+				}
+			},
+			{
+				"box": {
+					"id": "prep_view_ladder",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						980.0,
+						700.0,
+						120.0,
+						20.0
+					],
+					"text": "prepend viewladder"
+				}
+			},
+			{
+				"box": {
+					"id": "sel_view_ladder",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						""
+					],
+					"patching_rect": [
+						640.0,
+						796.0,
+						90.0,
+						20.0
+					],
+					"text": "select 0 1"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_view_ladder_restore",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "set 1"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_view_pattern_off_by_ladder",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "set 0"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_view_groove_off_by_ladder",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "set 0"
 				}
 			},
 			{
@@ -3282,7 +4179,116 @@
 					],
 					"patching_rect": [
 						820.0,
-						864.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "set 0"
+				}
+			},
+			{
+				"box": {
+					"id": "prep_view_groove",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						980.0,
+						700.0,
+						120.0,
+						20.0
+					],
+					"text": "prepend viewgroove"
+				}
+			},
+			{
+				"box": {
+					"id": "sel_view_groove",
+					"maxclass": "newobj",
+					"numinlets": 1,
+					"numoutlets": 2,
+					"outlettype": [
+						"",
+						""
+					],
+					"patching_rect": [
+						640.0,
+						796.0,
+						90.0,
+						20.0
+					],
+					"text": "select 0 1"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_view_groove_restore",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "set 1"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_view_pattern_off_by_groove",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "set 0"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_view_ladder_off_by_groove",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "set 0"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_init_view_groove",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
 						80.0,
 						20.0
 					],
@@ -3305,6 +4311,42 @@
 						20.0
 					],
 					"text": "delay 30"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_vis_show_arp",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "script show param_octaves, script show param_startnotes, script show param_targetnotes, script show param_evolvebars, script show param_driftbars, script show param_driftsteps, script show param_aon, script show param_arate, script show param_aratemode, script show param_ashape, script show param_aoffset, script show param_agate, script show param_aoct, script show param_bon, script show param_brate, script show param_bratemode, script show param_bshape, script show param_boffset, script show param_bgate, script show param_boct, script show param_velocity, script show param_accent, script show cap_a_on, script show cap_a_rate, script show cap_a_mode, script show cap_a_shape, script show cap_b_on, script show cap_b_rate, script show cap_b_mode, script show cap_b_shape, script show sep_process_voice_a, script show sep_voice_a_b, script show sep_below_voice_b, script show sep_process_output, script show bar_voice_a, script show bar_voice_b, script hide param_groove, script hide param_grooveamount, script hide param_groovequantize, script hide param_groovevelocity, script hide param_grooverandom, script hide param_groovebase, script hide cap_groove, script hide cap_groove_base, script hide sep_groove_mid"
+				}
+			},
+			{
+				"box": {
+					"id": "msg_vis_show_groove",
+					"maxclass": "message",
+					"numinlets": 1,
+					"numoutlets": 1,
+					"outlettype": [
+						""
+					],
+					"patching_rect": [
+						820.0,
+						816.0,
+						80.0,
+						20.0
+					],
+					"text": "script show param_groove, script show param_grooveamount, script show param_groovequantize, script show param_groovevelocity, script show param_grooverandom, script show param_groovebase, script show cap_groove, script show cap_groove_base, script show sep_groove_mid, script hide param_octaves, script hide param_startnotes, script hide param_targetnotes, script hide param_evolvebars, script hide param_driftbars, script hide param_driftsteps, script hide param_aon, script hide param_arate, script hide param_aratemode, script hide param_ashape, script hide param_aoffset, script hide param_agate, script hide param_aoct, script hide param_bon, script hide param_brate, script hide param_bratemode, script hide param_bshape, script hide param_boffset, script hide param_bgate, script hide param_boct, script hide param_velocity, script hide param_accent, script hide cap_a_on, script hide cap_a_rate, script hide cap_a_mode, script hide cap_a_shape, script hide cap_b_on, script hide cap_b_rate, script hide cap_b_mode, script hide cap_b_shape, script hide sep_process_voice_a, script hide sep_voice_a_b, script hide sep_below_voice_b, script hide sep_process_output, script hide bar_voice_a, script hide bar_voice_b"
 				}
 			}
 		],
@@ -3354,6 +4396,18 @@
 					"source": [
 						"engine_js",
 						1
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"ui_visibility",
+						0
+					],
+					"source": [
+						"engine_js",
+						2
 					]
 				}
 			},
@@ -3924,11 +4978,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"sel_view_ladder",
+						"obj-47",
 						0
 					],
 					"source": [
-						"view_ladder",
+						"menu-46",
 						0
 					]
 				}
@@ -3936,11 +4990,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_view_ladder_restore",
+						"engine_js",
 						0
 					],
 					"source": [
-						"sel_view_ladder",
+						"obj-47",
 						0
 					]
 				}
@@ -3948,11 +5002,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"view_ladder",
+						"obj-49",
 						0
 					],
 					"source": [
-						"msg_view_ladder_restore",
+						"dial-48",
 						0
 					]
 				}
@@ -3960,23 +5014,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_view_pattern_off",
+						"engine_js",
 						0
 					],
 					"source": [
-						"sel_view_ladder",
-						1
-					]
-				}
-			},
-			{
-				"patchline": {
-					"destination": [
-						"view_pattern",
-						0
-					],
-					"source": [
-						"msg_view_pattern_off",
+						"obj-49",
 						0
 					]
 				}
@@ -3984,12 +5026,96 @@
 			{
 				"patchline": {
 					"destination": [
-						"obj-46",
+						"obj-51",
 						0
 					],
 					"source": [
-						"sel_view_ladder",
-						1
+						"dial-50",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"engine_js",
+						0
+					],
+					"source": [
+						"obj-51",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"obj-53",
+						0
+					],
+					"source": [
+						"dial-52",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"engine_js",
+						0
+					],
+					"source": [
+						"obj-53",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"obj-55",
+						0
+					],
+					"source": [
+						"dial-54",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"engine_js",
+						0
+					],
+					"source": [
+						"obj-55",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"obj-57",
+						0
+					],
+					"source": [
+						"tab-56",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"engine_js",
+						0
+					],
+					"source": [
+						"obj-57",
+						0
 					]
 				}
 			},
@@ -4032,7 +5158,43 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_view_ladder_off",
+						"prep_view_pattern",
+						0
+					],
+					"source": [
+						"sel_view_pattern",
+						1
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"hero_ui",
+						0
+					],
+					"source": [
+						"prep_view_pattern",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"engine_js",
+						0
+					],
+					"source": [
+						"prep_view_pattern",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_view_ladder_off_by_pattern",
 						0
 					],
 					"source": [
@@ -4048,7 +5210,7 @@
 						0
 					],
 					"source": [
-						"msg_view_ladder_off",
+						"msg_view_ladder_off_by_pattern",
 						0
 					]
 				}
@@ -4056,7 +5218,7 @@
 			{
 				"patchline": {
 					"destination": [
-						"obj-47",
+						"msg_view_groove_off_by_pattern",
 						0
 					],
 					"source": [
@@ -4068,12 +5230,60 @@
 			{
 				"patchline": {
 					"destination": [
-						"hero_ui",
+						"view_groove",
 						0
 					],
 					"source": [
-						"obj-46",
+						"msg_view_groove_off_by_pattern",
 						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"sel_view_ladder",
+						0
+					],
+					"source": [
+						"view_ladder",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_view_ladder_restore",
+						0
+					],
+					"source": [
+						"sel_view_ladder",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"view_ladder",
+						0
+					],
+					"source": [
+						"msg_view_ladder_restore",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"prep_view_ladder",
+						0
+					],
+					"source": [
+						"sel_view_ladder",
+						1
 					]
 				}
 			},
@@ -4084,7 +5294,187 @@
 						0
 					],
 					"source": [
-						"obj-47",
+						"prep_view_ladder",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"engine_js",
+						0
+					],
+					"source": [
+						"prep_view_ladder",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_view_pattern_off_by_ladder",
+						0
+					],
+					"source": [
+						"sel_view_ladder",
+						1
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"view_pattern",
+						0
+					],
+					"source": [
+						"msg_view_pattern_off_by_ladder",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_view_groove_off_by_ladder",
+						0
+					],
+					"source": [
+						"sel_view_ladder",
+						1
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"view_groove",
+						0
+					],
+					"source": [
+						"msg_view_groove_off_by_ladder",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"sel_view_groove",
+						0
+					],
+					"source": [
+						"view_groove",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_view_groove_restore",
+						0
+					],
+					"source": [
+						"sel_view_groove",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"view_groove",
+						0
+					],
+					"source": [
+						"msg_view_groove_restore",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"prep_view_groove",
+						0
+					],
+					"source": [
+						"sel_view_groove",
+						1
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"hero_ui",
+						0
+					],
+					"source": [
+						"prep_view_groove",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"engine_js",
+						0
+					],
+					"source": [
+						"prep_view_groove",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_view_pattern_off_by_groove",
+						0
+					],
+					"source": [
+						"sel_view_groove",
+						1
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"view_pattern",
+						0
+					],
+					"source": [
+						"msg_view_pattern_off_by_groove",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_view_ladder_off_by_groove",
+						0
+					],
+					"source": [
+						"sel_view_groove",
+						1
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"view_ladder",
+						0
+					],
+					"source": [
+						"msg_view_ladder_off_by_groove",
 						0
 					]
 				}
@@ -4116,18 +5506,6 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_init_view_ladder",
-						0
-					],
-					"source": [
-						"view_init_delay",
-						0
-					]
-				}
-			},
-			{
-				"patchline": {
-					"destination": [
 						"view_pattern",
 						0
 					],
@@ -4140,11 +5518,119 @@
 			{
 				"patchline": {
 					"destination": [
+						"msg_init_view_ladder",
+						0
+					],
+					"source": [
+						"view_init_delay",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
 						"view_ladder",
 						0
 					],
 					"source": [
 						"msg_init_view_ladder",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_init_view_groove",
+						0
+					],
+					"source": [
+						"view_init_delay",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"view_groove",
+						0
+					],
+					"source": [
+						"msg_init_view_groove",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_vis_show_arp",
+						0
+					],
+					"source": [
+						"prep_view_pattern",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_vis_show_arp",
+						0
+					],
+					"source": [
+						"prep_view_ladder",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_vis_show_groove",
+						0
+					],
+					"source": [
+						"prep_view_groove",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"ui_visibility",
+						0
+					],
+					"source": [
+						"msg_vis_show_arp",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"ui_visibility",
+						0
+					],
+					"source": [
+						"msg_vis_show_groove",
+						0
+					]
+				}
+			},
+			{
+				"patchline": {
+					"destination": [
+						"msg_vis_show_arp",
+						0
+					],
+					"source": [
+						"view_init_delay",
 						0
 					]
 				}

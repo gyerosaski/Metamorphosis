@@ -31,6 +31,11 @@ function loadEngine(song) {
       if (a[0] === 1) display.push(a.slice(1));
     },
     post: function () {},
+    include: function (filename) {
+      const file = path.join(__dirname, filename);
+      if (!fs.existsSync(file)) throw new Error('include not found: ' + filename);
+      new vm.Script(fs.readFileSync(file, 'utf8'), { filename }).runInContext(ctx);
+    },
     Task: function () { this.interval = 0; this.repeat = function () {}; },
     LiveAPI: function () {
       this.get = function (prop) {
@@ -66,15 +71,20 @@ function modelParams(extra) {
 }
 
 // ---------------------------------------------------------------- metadata
-test('metadata: 23 params in Live order + defaults match device', () => {
+test('metadata: 29 params in Live order + defaults match device', () => {
   const shorts = M.PARAMS.map(p => p.shortname);
   assert.deepStrictEqual(shorts, [
     'Octaves', 'Start', 'Target', 'Evolve', 'Drift Bars', 'Drift Steps',
     'A On', 'A Rate', 'A Rate Mode', 'A Shape', 'A Offset', 'A Gate', 'A Octave',
     'B On', 'B Rate', 'B Rate Mode', 'B Shape', 'B Offset', 'B Gate', 'B Octave',
-    'Velocity', 'Accent', 'Hold'
+    'Velocity', 'Accent', 'Hold',
+    'Groove', 'Amount', 'Quantize', 'Velocity', 'Random', 'Base'
   ]);
-  assert.strictEqual(M.PARAMS.length, 23);
+  assert.strictEqual(M.PARAMS.length, 29);
+  assert.strictEqual(M.GROOVE_OPTIONS.length, 37);
+  assert.strictEqual(M.GROOVE_TEMPLATES.length, 36);
+  assert.deepStrictEqual(M.GROOVE_BASE_OPTIONS, ['Auto', '1/4', '1/8', '1/16', '1/32']);
+  assert.deepStrictEqual(M.PARAMS[M.PARAMS.length - 1].options, M.GROOVE_BASE_OPTIONS);
   for (const p of M.PARAMS) {
     assert.strictEqual(M.DEFAULTS[p.key], p.def, 'default mismatch for ' + p.key);
     assert.ok(p.annotation && p.annotation.length >= 40, 'annotation for ' + p.key);
@@ -818,6 +828,96 @@ test('sequenceCycle: formula period is minimal for curated scenarios', () => {
     assert.ok(holds(c.P, c.K, c.bpb, c.pre, c.len), 'reported period must hold');
     for (let L = 1; L < c.len; L++) {
       assert.ok(!holds(c.P, c.K, c.bpb, c.pre, L), `smaller period ${L} should not hold`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------- Groove parity
+test('groove: docs model matches engine (templates, effectiveStep timing/velocity/guard)', () => {
+  const engine = loadEngine();
+  const sb = engine.sb;
+  assert.strictEqual(sb.GROOVE_TEMPLATES.length, M.GROOVE_TEMPLATES.length);
+  assert.deepStrictEqual(Array.from(sb.GROOVE_OPTIONS), M.GROOVE_OPTIONS);
+  assert.deepStrictEqual(Array.from(sb.GROOVE_BASE_OPTIONS), M.GROOVE_BASE_OPTIONS);
+  const templates = M.GROOVE_TEMPLATES;
+  for (let ti = 0; ti < templates.length; ti++) {
+    const t = templates[ti];
+    assert.strictEqual(t.id, sb.GROOVE_TEMPLATES[ti].id);
+    assert.strictEqual(t.baseBeats, sb.GROOVE_TEMPLATES[ti].baseBeats);
+    assert.strictEqual(t.loopBeats, sb.GROOVE_TEMPLATES[ti].loopBeats);
+    assert.deepStrictEqual(t.offsets, Array.from(sb.GROOVE_TEMPLATES[ti].offsets));
+  }
+  let seed = 20270102;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };
+  const int = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
+  engine.setSong({ bpm: 120, num: 4, den: 4 });
+  for (let c = 0; c < 60; c++) {
+    sb.panic();
+    const P = modelParams({
+      octaves: int(1, 3), startnotes: int(1, 6), targetnotes: int(1, 6), evolvebars: int(1, 4),
+      driftbars: int(0, 4), driftsteps: int(1, 3),
+      arate: int(0, 4), aratemode: int(0, 2), ashape: int(0, 11), aoffset: int(-4, 4), agate: int(20, 180),
+      brate: int(0, 4), bratemode: int(0, 2), bshape: int(0, 11), boffset: int(-4, 4), bgate: int(20, 180),
+      velocity: int(40, 120), accent: int(0, 30),
+      groove: int(0, M.GROOVE_OPTIONS.length - 1), grooveamount: int(0, 200), groovequantize: int(0, 100),
+      groovevelocity: int(-100, 100), grooverandom: int(0, 100), groovebase: int(0, 4)
+    });
+    const chord = [];
+    const n = int(2, 5);
+    while (chord.length < n) { const p = int(48, 84); if (chord.indexOf(p) < 0) chord.push(p); }
+    chord.sort((a, b) => a - b);
+    chord.forEach(p => sb.noteOn(p, 100, 0));
+    setRealParams(sb, P);
+    // engine.setSong already set; docs uses explicit 120/4
+    for (const voice of ['A', 'B']) {
+      let ec = sb.emptyCursor();
+      let mc = M.emptyCursor();
+      for (let k = 0; k < 14; k++) {
+        const ei = sb.computeEffectiveStep(voice, k, ec);
+        const mi = M.effectiveStep(P, chord, voice, k, 120, 4, mc);
+        assert.strictEqual(!!ei, !!mi, `config ${c} ${voice} k=${k} null parity`);
+        if (!ei) break;
+        assert.ok(Math.abs(ei.effBeat - mi.effBeat) < 1e-9,
+          `config ${c} ${voice} k=${k} beat ${ei.effBeat} != ${mi.effBeat} (groove ${P.groove})`);
+        assert.deepStrictEqual(Array.from(ei.velocities), mi.velocities, `config ${c} ${voice} k=${k} velocities`);
+        assert.strictEqual(ei.info.notes.length, mi.info.notes.length);
+      }
+    }
+  }
+});
+
+test('groove: docs sequenceCycle matches engine for random grooved configs and meters', () => {
+  const engine = loadEngine();
+  const sb = engine.sb;
+  const meters = [{ bpm: 120, num: 4, den: 4 }, { bpm: 110, num: 3, den: 4 }, { bpm: 98, num: 7, den: 8 }, { bpm: 133, num: 6, den: 8 }];
+  let seed = 99173;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x80000000; };
+  const int = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
+  for (const song of meters) {
+    engine.setSong(song);
+    const bpb = song.num * 4 / song.den;
+    for (let c = 0; c < 30; c++) {
+      sb.panic();
+      const P = modelParams({
+        startnotes: int(1, 6), targetnotes: int(1, 6), evolvebars: int(1, 4),
+        driftbars: int(0, 4), driftsteps: int(1, 3),
+        arate: int(0, 4), aratemode: int(0, 2), ashape: int(0, 11),
+        brate: int(0, 4), bratemode: int(0, 2), bshape: int(0, 11),
+        aon: rnd() < 0.85 ? 1 : 0, bon: rnd() < 0.85 ? 1 : 0,
+        groove: int(0, M.GROOVE_OPTIONS.length - 1), grooveamount: rnd() < 0.25 ? 0 : int(1, 200),
+        groovequantize: int(0, 100), grooverandom: int(0, 100), groovebase: int(0, 4)
+      });
+      const chord = [];
+      const n = int(2, 6);
+      while (chord.length < n) { const p = int(48, 84); if (chord.indexOf(p) < 0) chord.push(p); }
+      chord.sort((a, b) => a - b);
+      chord.forEach(p => sb.noteOn(p, 100, 0));
+      setRealParams(sb, P);
+      engine.setSong(song); // readSong in startProcess is bypassed; keep sb.beatsPerBar synced:
+      sb.beatsPerBar = bpb;
+      const ec = sb.sequenceCycle();
+      const mc = M.sequenceCycle(P, M.buildLadder(chord, P.octaves).length, bpb);
+      assert.deepStrictEqual(mc, ec ? { pre: ec.pre, len: ec.len } : null, `meter ${song.num}/${song.den} cfg ${c}`);
     }
   }
 });

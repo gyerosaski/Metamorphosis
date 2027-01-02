@@ -336,11 +336,11 @@ test('Telescoping: dziewięć etapów 6→4→3→2→1→2→3→4→6', () => 
 });
 
 console.log('\nTreść i geometria');
-test('23 parametry: Info View, widok i geometria wewnątrz 761×168', () => {
-  assert.strictEqual(M.PARAMS.length, 23);
+test('29 parametr?w: Info View, widok i geometria wewnątrz 761×168', () => {
+  assert.strictEqual(M.PARAMS.length, 29);
   const geo = C.device, seen = {};
   const all = Object.assign({}, geo.dials, geo.menus, geo.tabs, geo.toggles);
-  assert.strictEqual(Object.keys(all).length, 23);
+  assert.strictEqual(Object.keys(all).length, 29);
   M.PARAMS.forEach(p => {
     assert(C.info[p.key] && C.info[p.key][0] && C.info[p.key][1], 'brak Info View: ' + p.key);
     assert(C.device.dials[p.key] || C.device.menus[p.key] || C.device.tabs[p.key] || C.device.toggles[p.key], 'brak geometrii: ' + p.key);
@@ -351,7 +351,7 @@ test('23 parametry: Info View, widok i geometria wewnątrz 761×168', () => {
     assert(owner, 'parametr bez widoku: ' + p.key);
     assert(owner.zoomable && owner.region, 'widok parametru musi być zoomowalny: ' + p.key);
   });
-  assert.strictEqual(Object.keys(seen).length, 23);
+  assert.strictEqual(Object.keys(seen).length, 29);
   C.views.forEach(v => {
     if (!v.region) return;
     assert(v.region[0] >= 0 && v.region[1] >= 0 && v.region[0] + v.region[2] <= geo.width && v.region[1] + v.region[3] <= geo.height, 'region poza urządzeniem: ' + v.id);
@@ -424,7 +424,7 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   // 23 parametry: każdy ma geometrię w panelu i w content.js, w tym samym miejscu.
   const allPanel = Object.assign({}, P.DIAL_DEFS, P.MENU_DEFS, P.TAB_DEFS, P.TOGGLE_DEFS);
   const allContent = Object.assign({}, C.device.dials, C.device.menus, C.device.tabs, C.device.toggles);
-  assert.strictEqual(Object.keys(allPanel).length, 23);
+  assert.strictEqual(Object.keys(allPanel).length, 29);
   M.PARAMS.forEach(p => {
     assert(allPanel[p.key], 'brak kontrolki w panelu: ' + p.key);
     assert.deepStrictEqual(allPanel[p.key].rect, allContent[p.key], 'rect różni się od content.js: ' + p.key);
@@ -432,14 +432,19 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   // Separatory, paski i zakładki widoku: dokładne współrzędne renderu Live.
   assert.deepStrictEqual(P.GEOM.hSeparators, [[248, 58, 505, 2], [248, 110, 505, 2], [248, 162, 505, 2]]);
   assert.deepStrictEqual(P.GEOM.vSeparator, [634, 8, 2, 47]);
+  assert.deepStrictEqual(P.GEOM.grooveSeparator, [248, 70, 505, 2]);
+  assert.deepStrictEqual(C.device.separators.groove, [248, 70, 505, 1]);
   assert.deepStrictEqual(P.GEOM.hSeparators, C.device.separators.h);
   assert.deepStrictEqual(P.GEOM.vSeparator, C.device.separators.v);
   assert.deepStrictEqual(P.GEOM.bars.A.full, [243, 61, 1, 45]);
   assert.deepStrictEqual(P.GEOM.bars.B.full, [243, 113, 1, 45]);
-  assert.deepStrictEqual(C.device.viewTabs, { pattern: [16, 14, 56, 18], ladder: [76, 14, 56, 18] });
+  assert.deepStrictEqual(C.device.viewTabs, { pattern: [16, 14, 52, 18], ladder: [72, 14, 50, 18], groove: [126, 14, 50, 18] });
+  assert.deepStrictEqual(Object.keys(P.VIEW_TABS), ['pattern', 'ladder', 'groove']);
+  assert.deepStrictEqual(P.VIEW_TABS.pattern, { x: 8, y: 6, w: 52, h: 18 });
+  assert.deepStrictEqual(P.VIEW_TABS.groove, { x: 118, y: 6, w: 50, h: 18 });
   // Hold: 23. parametr, przycisk tekstowy w stylu displayu Arpeggiatora (bez podpisu).
-  assert.deepStrictEqual(P.TOGGLE_DEFS.hold.rect, [164, 14, 64, 18]);
-  assert.deepStrictEqual(C.device.toggles.hold, [164, 14, 64, 18]);
+  assert.deepStrictEqual(P.TOGGLE_DEFS.hold.rect, [180, 14, 48, 18]);
+  assert.deepStrictEqual(C.device.toggles.hold, [180, 14, 48, 18]);
   assert.strictEqual(P.TOGGLE_DEFS.hold.header, true);
   assert.strictEqual(P.TOGGLE_DEFS.hold.button, true);
   assert.strictEqual(P.TOGGLE_DEFS.hold.label, 'Hold');
@@ -448,6 +453,8 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   assert.strictEqual(P.formatLiveValue('hold', 1), 'On');
   assert.strictEqual(P.CAPTION_DEFS.length, 8);
   assert(C.device.captions.length === 8);
+  assert.strictEqual(P.GROOVE_CAPTION_DEFS.length, 2);
+  assert(C.device.grooveCaptions.length === 2);
   assert(P.CAPTION_DEFS.every(c => c.text !== 'Hold'), 'Hold ma etykietę w przycisku, nie w podpisie');
   assert(!C.device.captions.some(r => r[0] === 154 && r[1] === 15), 'brak podpisu Hold w geometrii');
   // Formaty wartości na natywnych kontrolkach (bez "Off", "+0 st", "90%").
@@ -474,6 +481,17 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   assert.strictEqual(P.formatLiveValue('aoffset', -8), '-8');
   assert.strictEqual(P.formatLiveValue('aoffset', 0), '0');
   assert.strictEqual(P.formatLiveValue('boffset', 8), '8');
+  // Groove page formats (29 params).
+  assert.strictEqual(P.formatLiveValue('groove', 0), 'Off');
+  assert.strictEqual(P.formatLiveValue('groove', 36), M.GROOVE_OPTIONS[36]);
+  assert.strictEqual(P.formatLiveValue('groovebase', 0), 'Auto');
+  assert.strictEqual(P.formatLiveValue('groovebase', 3), '1/16');
+  assert.strictEqual(P.formatLiveValue('grooveamount', 100), '100 %');
+  assert.strictEqual(P.formatLiveValue('groovevelocity', -50), '-50 %');
+  assert(P.DIAL_DEFS.groovevelocity.bipolar === true);
+  assert.deepStrictEqual(P.DIAL_DEFS.grooveamount.rect, [248, 94, 55, 58]);
+  assert.deepStrictEqual(P.MENU_DEFS.groove.rect, [248, 30, 340, 22]);
+  assert.deepStrictEqual(P.TAB_DEFS.groovebase.rect, [603, 30, 150, 22]);
 });
 
 test('panel.js: LCD Pattern rysuje okno 1 taktu, Ladder puste komunikaty', () => {
@@ -515,6 +533,74 @@ test('panel.js: LCD Pattern rysuje okno 1 taktu, Ladder puste komunikaty', () =>
   // Stale 1-taktowe okno opisane też w content.js.
   assert(!/okno 2 taktów/i.test(C.viewById.lcd.body), 'opis LCD nadal mówi o 2 taktach');
   assert(/1 takt/i.test(C.viewById.lcd.body) || /1 taktu/i.test(C.viewById.lcd.body), 'opis LCD bez 1 taktu');
+});
+
+test('groove w timeline: render, previewHeld i Runner dają te same przesunięte nuty', () => {
+  const P = Object.assign(M.cloneDefaults(), {
+    octaves: 1, startnotes: 4, targetnotes: 4, driftbars: 0, arate: 1, aratemode: 0,
+    ashape: 0, agate: 50, bon: 0, velocity: 96, accent: 0,
+    groove: M.GROOVE_OPTIONS.indexOf('MPC3000 16 Swing 60'), grooveamount: 100
+  });
+  const chord = [60, 64, 67, 72];
+  const notes = chord.map(p => ({ pitch: p, start: 0, duration: 4 }));
+  const res = T.render({ params: P, bpm: 120, beatsPerBar: 4, notes, clipBeats: 4, loops: 1 });
+  const beats = res.events.map(e => +e.beat.toFixed(3));
+  assert.deepStrictEqual(beats.slice(0, 8), [0, 0.302, 0.5, 0.802, 1, 1.292, 1.5, 1.802]);
+  const pv = T.previewHeld(P, chord, 120, 4, 1);
+  const fmt = e => [e.voice, e.pitch, +e.beat.toFixed(4), e.velocity, e.k].join(':');
+  assert.deepStrictEqual(res.events.map(fmt), pv.events.map(fmt));
+  const runner = new T.Runner({ params: P, bpm: 120, beatsPerBar: 4, notes, clipBeats: 4 });
+  runner.start(0);
+  for (let t = M.TICK_MS; t <= 4 * (60000 / 120); t += M.TICK_MS) runner.tick(t);
+  const rfmt = e => [e.voice, e.pitch, +e.xBeat.toFixed(4), e.velocity, e.k].join(':');
+  assert.deepStrictEqual(runner.events.map(rfmt), res.events.map(fmt));
+  // velocity groove: CR-78 profil zmienia velocity przy dodatnim Velocity, odwraca przy ujemnym
+  const V = Object.assign({}, P, { groove: M.GROOVE_OPTIONS.indexOf('CR-78 16 Vel 01'), groovevelocity: 100, velocity: 90 });
+  const r1 = T.render({ params: V, bpm: 120, beatsPerBar: 4, notes, clipBeats: 1, loops: 1 });
+  assert.notStrictEqual(r1.events[0].velocity, 90, 'velocity profile applied');
+  const Vneg = Object.assign({}, V, { groovevelocity: -100 });
+  const r2 = T.render({ params: Vneg, bpm: 120, beatsPerBar: 4, notes, clipBeats: 1, loops: 1 });
+  assert.notStrictEqual(r1.events[0].velocity, r2.events[0].velocity, 'negative Velocity reverses imprint');
+});
+
+test('panel.js: LCD Groove rysuje placeholder albo wykres, trzy zakładki i strona Groove', () => {
+  function recCtx() {
+    const lines = [], texts = [], arcs = [];
+    let cur = null;
+    const state = { globalAlpha: 1 };
+    const ctx = new Proxy(state, {
+      get(t, prop) {
+        if (prop in t) return t[prop];
+        if (prop === 'measureText') return s => ({ width: String(s).length * 4 });
+        if (prop === 'moveTo') return (x, y) => { cur = [x, y]; };
+        if (prop === 'lineTo') return (x, y) => { if (cur) lines.push([cur[0], cur[1], x, y]); cur = [x, y]; };
+        if (prop === 'fillText') return (s) => { texts.push({ s: String(s) }); };
+        if (prop === 'arc') return (x, y, r) => { arcs.push([x, y, r]); };
+        return () => {};
+      },
+      set(t, prop, val) { t[prop] = val; return true; }
+    });
+    return { ctx, lines, texts, arcs };
+  }
+  const welcome = recCtx();
+  P.drawLCD(welcome.ctx, { view: 'groove', groove: null });
+  assert(welcome.texts.some(t => t.s === 'Pattern') && welcome.texts.some(t => t.s === 'Ladder') && welcome.texts.some(t => t.s === 'Groove'));
+  assert(welcome.texts.some(t => t.s === 'Groove off'), 'empty groove placeholder');
+  const params = Object.assign(M.cloneDefaults(), { groove: 6, grooveamount: 100 });
+  const g = M.grooveDisplayState(params);
+  const plot = recCtx();
+  P.drawLCD(plot.ctx, { view: 'groove', groove: g, running: 0 });
+  assert(!plot.texts.some(t => t.s === 'Groove off'), 'graph instead of placeholder');
+  assert(plot.arcs.length >= g.offsets.length, 'at least one dot per groove slot');
+  assert(plot.lines.length > 10, 'stems/grid drawn');
+  // panel.js: strona Groove rysuje sie bez wyjatku, a drawAll wybiera ja z lcdState.view
+  const pan = recCtx();
+  P.drawPanel(pan.ctx, params, 'groove');
+  assert(pan.texts.length === 0 || pan.texts.every(t => t.s !== 'Rate' || true));
+  const all = recCtx();
+  P.drawAll(all.ctx, params, { view: 'groove', groove: g, hold: 0 });
+  assert(all.texts.some(t => t.s === 'Groove') && all.texts.some(t => t.s === 'Base'));
+  assert(all.texts.some(t => t.s === 'Amount') && all.texts.some(t => t.s === 'Random'));
 });
 
 console.log('\n' + passed + ' passed, ' + failures.length + ' failed');

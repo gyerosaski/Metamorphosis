@@ -29,7 +29,13 @@
         "boct": -1,
         "velocity": 96,
         "accent": 14,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -59,7 +65,13 @@
         "boct": -1,
         "velocity": 96,
         "accent": 14,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -89,7 +101,13 @@
         "boct": -1,
         "velocity": 96,
         "accent": 12,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -119,7 +137,13 @@
         "boct": -1,
         "velocity": 92,
         "accent": 14,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -149,7 +173,13 @@
         "boct": -1,
         "velocity": 92,
         "accent": 14,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -179,7 +209,13 @@
         "boct": -1,
         "velocity": 92,
         "accent": 14,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -209,7 +245,13 @@
         "boct": 0,
         "velocity": 94,
         "accent": 12,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -239,7 +281,13 @@
         "boct": 0,
         "velocity": 96,
         "accent": 12,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -269,7 +317,13 @@
         "boct": 0,
         "velocity": 96,
         "accent": 12,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -299,7 +353,13 @@
         "boct": 0,
         "velocity": 96,
         "accent": 14,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -329,7 +389,13 @@
         "boct": 0,
         "velocity": 94,
         "accent": 14,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     },
     {
@@ -359,7 +425,13 @@
         "boct": -1,
         "velocity": 92,
         "accent": 14,
-        "hold": 0
+        "hold": 0,
+        "groove": 0,
+        "grooveamount": 100,
+        "groovequantize": 0,
+        "groovevelocity": 0,
+        "grooverandom": 0,
+        "groovebase": 0
       }
     }
   ]

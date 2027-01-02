@@ -233,27 +233,31 @@
       if (!onFlag) continue;
       var stepB = M.rateBeats(rate, mode);
       var k = 0;
-      while (k * stepB < horizon - EPS && k < 512) {
-        var info = M.evaluateStep(params, pitches, voice, k, bpm || 120, b);
-        if (info) {
-          for (var i = 0; i < info.notes.length; i++) {
-            var n = info.notes[i];
-            if (!n.playable) continue;
-            var ev = {
-              kind: 'on', voice: voice, isA: voice === 'A', pitch: n.pitch, velocity: n.velocity,
-              beat: info.beats, clipBeat: info.beats, xBeat: info.beats, beats: info.beats,
-              durationBeats: info.durationBeats, stepBeats: info.stepBeats,
-              bar: info.bar, k: k, idx: n.idx, ladderIndex: n.ladderIndex, basePitch: n.basePitch,
-              accentApplied: n.accentApplied, accent: n.accentApplied > 0, A: info.A,
-              ladderLen: info.ladderLen, shape: info.shape, shapeLabel: info.shapeLabel,
-              offset: info.offset, staticOffset: info.staticOffset, drift: info.drift, gate: info.gate,
-              octave: info.octave, rateLabel: info.rateLabel, rateModeLabel: info.rateModeLabel,
-              patternStep: info.patternStep
-            };
-            events.push(ev);
-            var arr = [k, info.beats, n.pitch, info.durationBeats, n.velocity, n.accentApplied > 0 ? 1 : 0, info.A, info.ladderLen];
-            if (voice === 'A') outA.push(arr); else outB.push(arr);
-          }
+      var cur = M.emptyCursor();
+      while (k < 512) {
+        var item = M.effectiveStep(params, pitches, voice, k, bpm || 120, b, cur);
+        if (!item) break;
+        if (item.effBeat >= horizon - EPS) break;
+        var info = item.info;
+        for (var i = 0; i < info.notes.length; i++) {
+          var n = info.notes[i];
+          if (!n.playable) continue;
+          var vel = item.velocities[i];
+          var ev = {
+            kind: 'on', voice: voice, isA: voice === 'A', pitch: n.pitch, velocity: vel,
+            beat: item.effBeat, clipBeat: item.effBeat, xBeat: item.effBeat, beats: item.effBeat,
+            nominalBeats: info.beats, grooveShift: item.effBeat - info.beats,
+            durationBeats: info.durationBeats, stepBeats: info.stepBeats,
+            bar: info.bar, k: k, idx: n.idx, ladderIndex: n.ladderIndex, basePitch: n.basePitch,
+            accentApplied: n.accentApplied, accent: n.accentApplied > 0, A: info.A,
+            ladderLen: info.ladderLen, shape: info.shape, shapeLabel: info.shapeLabel,
+            offset: info.offset, staticOffset: info.staticOffset, drift: info.drift, gate: info.gate,
+            octave: info.octave, rateLabel: info.rateLabel, rateModeLabel: info.rateModeLabel,
+            patternStep: info.patternStep
+          };
+          events.push(ev);
+          var arr = [k, item.effBeat, n.pitch, info.durationBeats, vel, n.accentApplied > 0 ? 1 : 0, info.A, info.ladderLen];
+          if (voice === 'A') outA.push(arr); else outB.push(arr);
         }
         k++;
       }
@@ -267,6 +271,10 @@
     var f = new M.Sim({ params: sim.P, bpm: sim.bpm, beatsPerBar: sim.beatsPerBar });
     for (var k in sim.P) if (Object.prototype.hasOwnProperty.call(sim.P, k)) f.P[k] = sim.P[k];
     f.running = sim.running; f.startMs = sim.startMs; f.nextA = sim.nextA; f.nextB = sim.nextB;
+    f.scanA = sim.scanA; f.scanB = sim.scanB;
+    f.pending = sim.pending ? sim.pending.slice() : [];
+    f.cursorA = sim.cursorA ? { prev: sim.cursorA.prev, prevQB: sim.cursorA.prevQB } : M.emptyCursor();
+    f.cursorB = sim.cursorB ? { prev: sim.cursorB.prev, prevQB: sim.cursorB.prevQB } : M.emptyCursor();
     f.held = {}; for (var h in sim.held) if (Object.prototype.hasOwnProperty.call(sim.held, h)) f.held[h] = true;
     f.down = {}; for (var d in sim.down) if (Object.prototype.hasOwnProperty.call(sim.down, d)) f.down[d] = true;
     f.emptySince = sim.emptySince; f.outCh = sim.outCh;

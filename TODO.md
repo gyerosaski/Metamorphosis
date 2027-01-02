@@ -1,4 +1,3 @@
-- groove na bazie D:\studio\grooves\Grooves From Mars
 - Drift Bars i Drift Steps zrobić per głos, kontrolki przenieść do głosów i zgrupować z Offset
 - Zamienić rate+mode na jedno pokrętło z dzielnikami obejmującymi nuty z kropką i triole, zakres 1/2 do 1/32
 - shape zamień na pattern

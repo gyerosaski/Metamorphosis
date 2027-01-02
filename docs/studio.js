@@ -1080,7 +1080,8 @@
       aOffset: p.aoffset, bOffset: p.boffset, bOffsetStatic: p.boffset,
       aLast: -1, bLast: -1, aNote: -1, bNote: -1,
       bpm: Math.round(this.bpm * 10) / 10, beatsPerBar: bpb,
-      lad: [], cyc: null, tr: { a: [], b: [] }, pv: { a: [], b: [] }
+      lad: [], cyc: null, tr: { a: [], b: [] }, pv: { a: [], b: [] },
+      groove: M.grooveDisplayState(p)
     };
     if (this.playing && this.runner && this.lastSnap) {
       var st = this.lastSimState || this.runner.sim.state(this.lastNow);

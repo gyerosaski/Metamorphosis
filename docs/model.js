@@ -7,10 +7,26 @@
  * `test_metamorphosis_docs.js`.
  */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.MetamorphosisModel = factory();
-}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(root);
+  else root.MetamorphosisModel = factory(root);
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
+
+  // Dane groove'ow (generowane przez build_grooves.py): w przegladarce global
+  // METAMORPHOSIS_GROOVES z docs/grooves-data.js, w Node require('./grooves-data.js').
+  var GROOVE_DATA = (root && root.METAMORPHOSIS_GROOVES) || null;
+  if (!GROOVE_DATA && typeof require === 'function') {
+    try { GROOVE_DATA = require('./grooves-data.js'); } catch (e) { GROOVE_DATA = null; }
+  }
+  var GROOVE_TEMPLATES = (GROOVE_DATA && GROOVE_DATA.templates) ? GROOVE_DATA.templates : [];
+  var GROOVE_OPTIONS = ['Off'];
+  for (var gti = 0; gti < GROOVE_TEMPLATES.length; gti++) GROOVE_OPTIONS.push(GROOVE_TEMPLATES[gti].label);
+  var GROOVE_OFFSET_SCALE = (GROOVE_DATA && GROOVE_DATA.offsetScale) ? GROOVE_DATA.offsetScale : 1000;
+  var GROOVE_VELOCITY_SCALE = (GROOVE_DATA && GROOVE_DATA.velocityScale) ? GROOVE_DATA.velocityScale : 1000;
+  var GROOVE_BASE_OPTIONS = ['Auto', '1/4', '1/8', '1/16', '1/32'];
+  var GROOVE_BASE_BEATS = [0, 1.0, 0.5, 0.25, 0.125];
+  var GROOVE_BASE_MAX = GROOVE_BASE_OPTIONS.length - 1;
+  var MIN_ONSET_GAP = 0.0005;
 
   var BASE_RATES = [0.125, 0.25, 0.5, 1.0, 2.0]; // 1/32, 1/16, 1/8, 1/4, 1/2 (w beatach)
   var BASE_RATE_LABELS = ['1/32', '1/16', '1/8', '1/4', '1/2'];
@@ -33,7 +49,8 @@
     driftbars: 4, driftsteps: 1,
     aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 70, aoct: 0,
     bon: 1, brate: 1, bratemode: 0, bshape: 2, boffset: 0, bgate: 55, boct: 0,
-    velocity: 96, accent: 12, hold: 0
+    velocity: 96, accent: 12, hold: 0,
+    groove: 0, grooveamount: 100, groovequantize: 0, groovevelocity: 0, grooverandom: 0, groovebase: 0
   };
 
   // Kolejność = kolejność parametrów Live w build_device.py.
@@ -158,10 +175,42 @@
       key: 'hold', label: 'Hold', title: 'Podtrzymanie akordu', group: 'performance',
       shortname: 'Hold', longname: 'Hold', kind: 'toggle', min: 0, max: 1, def: 0,
       annotation: 'Włącza podtrzymanie: po puszczeniu klawiszy arpeggio gra dalej zapamiętany akord. Kolejny klawisz po puszczeniu wszystkich zastępuje akord, a gdy trzymasz jakiś klawisz, nowe nuty dodają się, a powtórzone usuwają.'
+    },
+    {
+      key: 'groove', label: 'Groove', title: 'Wybór szablonu groove\'u', group: 'groove',
+      shortname: 'Groove', longname: 'Groove', kind: 'select', min: 0, max: GROOVE_OPTIONS.length - 1, def: 0,
+      options: GROOVE_OPTIONS,
+      annotation: 'Wybiera szablon rytmiczny z biblioteki Grooves From Mars albo Off. Szablon przesuwa czasy nut i może modyfikować velocity; działa globalnie na oba głosy.'
+    },
+    {
+      key: 'grooveamount', label: 'Amount', title: 'Siła groove\'u', group: 'groove',
+      shortname: 'Amount', longname: 'Groove Amount', kind: 'range', min: 0, max: 200, def: 100, unit: '%',
+      annotation: 'Skaluje odchyłki czasowe, random i velocity z szablonu: 0% wyłącza efekt, 100% gra go w pełni, a wartości do 200% mocniej przesuwają nuty.'
+    },
+    {
+      key: 'groovequantize', label: 'Quantize', title: 'Kwantyzacja przed groove\'em', group: 'groove',
+      shortname: 'Quantize', longname: 'Groove Quantize', kind: 'range', min: 0, max: 100, def: 0, unit: '%',
+      annotation: 'Ściąga nuty do najbliższego slotu siatki Base, zanim zadziała szablon: 0% zostawia oryginalny rytm, a 100% całkowicie kwantyzuje do wybranej siatki.'
+    },
+    {
+      key: 'groovevelocity', label: 'Velocity', title: 'Wpływ velocity szablonu', group: 'groove',
+      shortname: 'Velocity', longname: 'Groove Velocity', kind: 'range', min: -100, max: 100, def: 0, unit: '%',
+      annotation: 'Określa, jak mocno profil velocity szablonu zmienia głośność nut: wartości dodatnie wzmacniają akcenty, ujemne je odwracają, a 0% wyłącza wpływ.'
+    },
+    {
+      key: 'grooverandom', label: 'Random', title: 'Humanizacja rytmu', group: 'groove',
+      shortname: 'Random', longname: 'Groove Random', kind: 'range', min: 0, max: 100, def: 0, unit: '%',
+      annotation: 'Dodaje deterministyczne losowe odchylenie czasowe każdemu krokowi, do połowy kroku Base przy 100%. Wartość 0% gra idealnie równo, a podgląd zgadza się z playbackiem.'
+    },
+    {
+      key: 'groovebase', label: 'Base', title: 'Siatka odniesienia groove\'u', group: 'groove',
+      shortname: 'Base', longname: 'Groove Base', kind: 'select', min: 0, max: GROOVE_BASE_MAX, def: 0,
+      options: GROOVE_BASE_OPTIONS,
+      annotation: 'Wybiera siatkę, względem której liczony jest szablon i kwantyzacja: Auto używa naturalnej siatki szablonu (1/8 lub 1/16), a pozostałe opcje wymuszają 1/4, 1/8, 1/16 lub 1/32.'
     }
   ];
 
-  var GROUP_LABELS = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', performance: 'Performance' };
+  var GROUP_LABELS = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', performance: 'Performance', groove: 'Groove' };
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function clampInt(v, lo, hi) {
@@ -191,9 +240,140 @@
     if (key === 'arate' || key === 'brate') return BASE_RATE_LABELS[clampInt(value, 0, BASE_RATE_MAX)];
     if (key === 'aratemode' || key === 'bratemode') return RATE_MODE_LABELS[clampInt(value, 0, RATE_MODE_MAX)];
     if (key === 'ashape' || key === 'bshape') return SHAPE_LABELS[clampInt(value, 0, SHAPE_MAX)];
+    if (key === 'groove') return GROOVE_OPTIONS[clampInt(value, 0, GROOVE_OPTIONS.length - 1)];
+    if (key === 'groovebase') return GROOVE_BASE_OPTIONS[clampInt(value, 0, GROOVE_BASE_MAX)];
+    if (key === 'grooveamount' || key === 'groovequantize' || key === 'grooverandom') return String(value) + '%';
+    if (key === 'groovevelocity') return signed(value) + '%';
     if (key === 'agate' || key === 'bgate') return String(value) + '%';
     if (key === 'aoct' || key === 'boct') return signed(value) + ' st';
     return String(value);
+  }
+
+  // ---------------------------------------------------------------- groove rules
+  function activeGrooveTemplate(params) {
+    var idx = clampInt(params.groove, 0, GROOVE_OPTIONS.length - 1);
+    if (idx <= 0 || idx > GROOVE_TEMPLATES.length) return null;
+    return GROOVE_TEMPLATES[idx - 1] || null;
+  }
+  function grooveBaseBeats(params) {
+    var tpl = activeGrooveTemplate(params);
+    if (!tpl) return 0.25;
+    var idx = clampInt(params.groovebase, 0, GROOVE_BASE_MAX);
+    return idx === 0 ? (Number(tpl.baseBeats) || 0.25) : GROOVE_BASE_BEATS[idx];
+  }
+  function grooveOffsetAt(tpl, beat) {
+    if (!tpl || !tpl.offsets || !tpl.offsets.length) return 0;
+    var n = tpl.offsets.length;
+    var loop = Number(tpl.loopBeats) || 16;
+    var base = Number(tpl.baseBeats) || 0.25;
+    var phase = beat % loop;
+    if (phase < 0) phase += loop;
+    var x = phase / base;
+    var i = Math.floor(x) % n;
+    var f = x - Math.floor(x);
+    var j = (i + 1) % n;
+    return (tpl.offsets[i] * (1 - f) + tpl.offsets[j] * f) / GROOVE_OFFSET_SCALE;
+  }
+  function grooveVelocityFactorAt(tpl, beat) {
+    if (!tpl || !tpl.velocities || !tpl.velocities.length) return 1;
+    var n = tpl.velocities.length;
+    var loop = Number(tpl.loopBeats) || 16;
+    var base = Number(tpl.baseBeats) || 0.25;
+    var phase = beat % loop;
+    if (phase < 0) phase += loop;
+    var slot = Math.round(phase / base) % n;
+    if (slot < 0) slot += n;
+    return tpl.velocities[slot] / GROOVE_VELOCITY_SCALE;
+  }
+  function hash01(seed, k) {
+    var x = Math.sin((k + 1) * 127.1 + seed * 311.7) * 43758.5453123;
+    return x - Math.floor(x);
+  }
+  function grooveLookaheadBeats(params) {
+    var tpl = activeGrooveTemplate(params);
+    if (!tpl) return 0;
+    var amount = clampInt(params.grooveamount, 0, 200) / 100;
+    var quant = clampInt(params.groovequantize, 0, 100) / 100;
+    if (amount === 0 && quant === 0) return 0;
+    var base = grooveBaseBeats(params);
+    var maxNative = Math.max(base, Number(tpl.baseBeats) || base);
+    var adv = 0.5 * base * quant + 0.5 * maxNative * amount +
+      0.5 * base * (clampInt(params.grooverandom, 0, 100) / 100) * amount + 0.02;
+    if (adv < 0) adv = 0;
+    return Math.min(2.0, adv);
+  }
+  function emptyCursor() { return { prev: -Infinity, prevQB: -Infinity }; }
+  function copyCursor(c) { return { prev: c.prev, prevQB: c.prevQB }; }
+
+  // Efektywny krok: nominalny evaluateStep + groove/quantize/random/velocity.
+  function effectiveStep(params, pitches, voice, k, bpm, beatsPerBar, cursor) {
+    if (!cursor) cursor = emptyCursor();
+    var info = evaluateStep(params, pitches, voice, k, bpm, beatsPerBar);
+    if (!info) return null;
+    var before = copyCursor(cursor);
+    var tpl = activeGrooveTemplate(params);
+    var amount = clampInt(params.grooveamount, 0, 200) / 100;
+    var nominal = info.beats;
+    var eff = nominal, qb = nominal, anchor = nominal;
+    if (tpl) {
+      var base = grooveBaseBeats(params);
+      anchor = Math.round(nominal / base) * base;
+      qb = nominal + (anchor - nominal) * (clampInt(params.groovequantize, 0, 100) / 100);
+      var delta = grooveOffsetAt(tpl, anchor) * amount;
+      var rnd = (hash01(info.isA ? 1 : 2, k) * 2 - 1) *
+        0.5 * base * (clampInt(params.grooverandom, 0, 100) / 100) * amount;
+      var raw = qb + delta + rnd;
+      var merged = isFinite(cursor.prevQB) && Math.abs(qb - cursor.prevQB) < 1e-7;
+      var lower = 0;
+      if (isFinite(cursor.prev)) {
+        var need = merged ? cursor.prev : cursor.prev + MIN_ONSET_GAP;
+        if (need > lower) lower = need;
+      }
+      eff = Math.max(raw, lower);
+    }
+    cursor.prev = eff;
+    cursor.prevQB = qb;
+    var velDepth = (tpl && tpl.velocities) ? (clampInt(params.groovevelocity, -100, 100) / 100) * amount : 0;
+    var vf = velDepth !== 0 ? grooveVelocityFactorAt(tpl, anchor) : 1;
+    var vels = [];
+    var anyPlayable = false;
+    for (var i = 0; i < info.notes.length; i++) {
+      var n = info.notes[i];
+      var v = n.velocity;
+      if (n.playable) {
+        if (velDepth !== 0) v = clampInt(v * (1 + (vf - 1) * velDepth), 1, 127);
+        anyPlayable = true;
+      }
+      vels.push(v);
+    }
+    return {
+      voice: voice, isA: info.isA, k: k, info: info,
+      effBeat: eff, nominalBeat: nominal, qBeat: qb, anchorBeat: anchor,
+      velocities: vels, playable: anyPlayable,
+      cursorBefore: before, cursorAfter: copyCursor(cursor)
+    };
+  }
+  function grooveDisplayState(params) {
+    var tpl = activeGrooveTemplate(params);
+    var baseBeats = grooveBaseBeats(params);
+    var baseIdx = clampInt(params.groovebase, 0, GROOVE_BASE_MAX);
+    if (!tpl) {
+      return {
+        on: 0, id: '', label: 'Off', category: '',
+        amount: clampInt(params.grooveamount, 0, 200), quantize: clampInt(params.groovequantize, 0, 100),
+        velocity: clampInt(params.groovevelocity, -100, 100), random: clampInt(params.grooverandom, 0, 100),
+        base: baseIdx, baseLabel: GROOVE_BASE_OPTIONS[baseIdx], baseBeats: baseBeats,
+        loopBeats: 0, nativeBase: 0, offsets: [], velocities: null
+      };
+    }
+    return {
+      on: 1, id: tpl.id, label: tpl.label, category: tpl.category,
+      amount: clampInt(params.grooveamount, 0, 200), quantize: clampInt(params.groovequantize, 0, 100),
+      velocity: clampInt(params.groovevelocity, -100, 100), random: clampInt(params.grooverandom, 0, 100),
+      base: baseIdx, baseLabel: GROOVE_BASE_OPTIONS[baseIdx], baseBeats: baseBeats,
+      loopBeats: tpl.loopBeats, nativeBase: tpl.baseBeats,
+      offsets: tpl.offsets, velocities: tpl.velocities
+    };
   }
 
   // ---------------------------------------------------------------- pure rules
@@ -386,6 +566,12 @@
       }
       L = lcmInt(L, LB);
     }
+    var gtpl = activeGrooveTemplate(params);
+    if (gtpl && clampInt(params.grooveamount, 0, 200) > 0) {
+      var grooveUnits = Math.round((Number(gtpl.loopBeats) || 16) * SCALE);
+      var barsNeeded = grooveUnits / gcdInt(grooveUnits, D);
+      L = lcmInt(L, barsNeeded);
+    }
     return { pre: pre, len: L };
   }
 
@@ -506,6 +692,11 @@
     this.startMs = 0;
     this.nextA = 0;
     this.nextB = 0;
+    this.scanA = 0;
+    this.scanB = 0;
+    this.pending = [];
+    this.cursorA = emptyCursor();
+    this.cursorB = emptyCursor();
     this.active = [];
     this.emptySince = -1;
     this.bpm = 120;
@@ -563,8 +754,9 @@
       case 'driftsteps': P.driftsteps = clampInt(v, 1, 8); break;
       case 'aon':
         n = v ? 1 : 0;
-        if (!n && P.aon) this.releaseVoice('A', now, 'voice-off');
+        if (!n && P.aon) { this.releaseVoice('A', now, 'voice-off'); this.clearVoicePending('A'); }
         P.aon = n;
+        if (n && this.running) this.resyncVoice('A', now);
         break;
       case 'arate':
         n = clampInt(v, 0, BASE_RATE_MAX);
@@ -580,8 +772,9 @@
       case 'aoct': P.aoct = clampInt(v, -2, 2); break;
       case 'bon':
         n = v ? 1 : 0;
-        if (!n && P.bon) this.releaseVoice('B', now, 'voice-off');
+        if (!n && P.bon) { this.releaseVoice('B', now, 'voice-off'); this.clearVoicePending('B'); }
         P.bon = n;
+        if (n && this.running) this.resyncVoice('B', now);
         break;
       case 'brate':
         n = clampInt(v, 0, BASE_RATE_MAX);
@@ -597,6 +790,12 @@
       case 'boct': P.boct = clampInt(v, -2, 2); break;
       case 'velocity': P.velocity = clampInt(v, 1, 127); break;
       case 'accent': P.accent = clampInt(v, 0, 40); break;
+      case 'groove': P.groove = clampInt(v, 0, GROOVE_OPTIONS.length - 1); this._grooveChanged(now); break;
+      case 'grooveamount': P.grooveamount = clampInt(v, 0, 200); this._grooveChanged(now); break;
+      case 'groovequantize': P.groovequantize = clampInt(v, 0, 100); this._grooveChanged(now); break;
+      case 'groovevelocity': P.groovevelocity = clampInt(v, -100, 100); this._grooveChanged(now); break;
+      case 'grooverandom': P.grooverandom = clampInt(v, 0, 100); this._grooveChanged(now); break;
+      case 'groovebase': P.groovebase = clampInt(v, 0, GROOVE_BASE_MAX); this._grooveChanged(now); break;
       case 'hold':
         n = v ? 1 : 0;
         if (n !== P.hold) {
@@ -669,6 +868,11 @@
     this.startMs = now + START_DELAY_MS;
     this.nextA = 0;
     this.nextB = 0;
+    this.scanA = 0;
+    this.scanB = 0;
+    this.pending = [];
+    this.cursorA = emptyCursor();
+    this.cursorB = emptyCursor();
     this.emptySince = -1;
     this.lastIdxA = -1;
     this.lastIdxB = -1;
@@ -680,24 +884,74 @@
     this.releaseAll(now, 'idle');
     this.running = false;
     this.emptySince = -1;
+    this.scanA = 0;
+    this.scanB = 0;
+    this.pending = [];
+    this.cursorA = emptyCursor();
+    this.cursorB = emptyCursor();
     this.lastIdxA = -1;
     this.lastIdxB = -1;
     this.lastNoteA = -1;
     this.lastNoteB = -1;
   };
 
-  // Po zmianie Rate/Mode przelicza najblizszy krok glosu na nowej siatce
-  // (od startu procesu), zeby glos nie milczal o stary_k * nowy_krok.
-  Sim.prototype.resyncVoice = function (voice, now) {
-    if (!this.running) return;
-    var P = this.P;
+  Sim.prototype._grooveChanged = function (now) {
+    if (this.running) {
+      this.resyncVoice('A', now);
+      this.resyncVoice('B', now);
+    }
+  };
+
+  Sim.prototype.clearVoicePending = function (voice) {
+    if (!this.pending.length) return;
+    var keep = [];
+    for (var i = 0; i < this.pending.length; i++) {
+      if (this.pending[i].voice !== voice) keep.push(this.pending[i]);
+    }
+    this.pending = keep;
+  };
+
+  Sim.prototype._refreshNext = function (voice) {
     var isA = (voice === 'A');
+    for (var i = 0; i < this.pending.length; i++) {
+      if (this.pending[i].voice === voice) {
+        if (isA) this.nextA = this.pending[i].k; else this.nextB = this.pending[i].k;
+        return;
+      }
+    }
+    if (isA) this.nextA = this.scanA; else this.nextB = this.scanB;
+  };
+
+  // Pierwszy krok, ktorego efektywny onset wypada na/biezacym beacie lub po nim.
+  Sim.prototype.resyncVoice = function (voice, now) {
+    var isA = (voice === 'A');
+    this.clearVoicePending(voice);
+    var P = this.P;
     var stepBeats = rateBeats(isA ? P.arate : P.brate, isA ? P.aratemode : P.bratemode);
-    if (!(stepBeats > 0)) return;
+    if (!this.running || !(stepBeats > 0)) {
+      if (isA) { this.scanA = 0; this.nextA = 0; this.cursorA = emptyCursor(); }
+      else { this.scanB = 0; this.nextB = 0; this.cursorB = emptyCursor(); }
+      return;
+    }
     var beat = (now - this.startMs) * this.bpm / 60000.0;
-    var k = beat > 0 ? Math.ceil(beat / stepBeats - 1e-9) : 0;
-    if (k < 0) k = 0;
-    if (isA) this.nextA = k; else this.nextB = k;
+    var k = beat > 0 ? Math.max(0, Math.floor((beat - 2.0) / stepBeats)) : 0;
+    var cur = emptyCursor();
+    var chord = this.chordPitches();
+    var guard = 0;
+    while (guard++ < 16384) {
+      var probeCur = copyCursor(cur);
+      var item = effectiveStep(P, chord, voice, k, this.bpm, this.beatsPerBar, probeCur);
+      if (!item) {
+        k = beat > 0 ? Math.ceil(beat / stepBeats - 1e-9) : 0;
+        cur = emptyCursor();
+        break;
+      }
+      if (item.effBeat >= beat - 1e-7) break;
+      cur = item.cursorAfter;
+      k++;
+    }
+    if (isA) { this.scanA = k; this.nextA = k; this.cursorA = cur; }
+    else { this.scanB = k; this.nextB = k; this.cursorB = cur; }
   };
 
   Sim.prototype.panic = function (now) {
@@ -709,6 +963,11 @@
     this.emptySince = -1;
     this.nextA = 0;
     this.nextB = 0;
+    this.scanA = 0;
+    this.scanB = 0;
+    this.pending = [];
+    this.cursorA = emptyCursor();
+    this.cursorB = emptyCursor();
     this.lastIdxA = -1;
     this.lastIdxB = -1;
     this.lastNoteA = -1;
@@ -725,24 +984,32 @@
 
       if (now >= this.startMs) {
         var P = this.P;
-        var sA = stepMs(P.arate, P.aratemode, this.bpm);
-        var sB = stepMs(P.brate, P.bratemode, this.bpm);
-        if (P.aon) { while (this.startMs + this.nextA * sA < now - LATE_SKIP_MS) this.nextA++; }
-        if (P.bon) { while (this.startMs + this.nextB * sB < now - LATE_SKIP_MS) this.nextB++; }
-
+        var beatA = rateBeats(P.arate, P.aratemode);
+        var beatB = rateBeats(P.brate, P.bratemode);
+        var beatNow = (now - this.startMs) * this.bpm / 60000.0;
+        var look = grooveLookaheadBeats(P);
+        var lateTolBeat = LATE_SKIP_MS * this.bpm / 60000.0;
+        var tolBeat = 0.5 * this.bpm / 60000.0 + 1e-9;
         var guard = 0;
-        while (this.running && guard++ < 64) {
-          var dueA = P.aon ? this.startMs + this.nextA * sA : Infinity;
-          var dueB = P.bon ? this.startMs + this.nextB * sB : Infinity;
-          var due = Math.min(dueA, dueB);
-          if (due > now + 0.5) break;
-          if (dueA <= dueB) {
-            this.fireStep('A', this.nextA, now, due);
-            this.nextA++;
-          } else {
-            this.fireStep('B', this.nextB, now, due);
-            this.nextB++;
+        while (this.running && guard++ < 512) {
+          var nomA = P.aon ? this.scanA * beatA : Infinity;
+          var nomB = P.bon ? this.scanB * beatB : Infinity;
+          if (Math.min(nomA, nomB) > beatNow + look + tolBeat + 1e-9) break;
+          if (nomA <= nomB) this._queueStep('A', beatNow, lateTolBeat);
+          else this._queueStep('B', beatNow, lateTolBeat);
+        }
+        this._refreshNext('A');
+        this._refreshNext('B');
+        var fireGuard = 0;
+        while (this.running && this.pending.length && fireGuard++ < 512) {
+          var pick = -1, best = Infinity;
+          for (var pi = 0; pi < this.pending.length; pi++) {
+            if (this.pending[pi].effBeat < best - 1e-12) { best = this.pending[pi].effBeat; pick = pi; }
           }
+          if (pick < 0 || best > beatNow + tolBeat) break;
+          var item = this.pending.splice(pick, 1)[0];
+          this._fireEffectiveItem(item, now);
+          this._refreshNext(item.voice);
         }
       }
     }
@@ -765,11 +1032,21 @@
     }
   };
 
-  Sim.prototype.fireStep = function (voice, k, now, due) {
+  Sim.prototype._queueStep = function (voice, beatNow, lateTolBeat) {
     var P = this.P;
-    var info = evaluateStep(P, this.chordPitches(), voice, k, this.bpm, this.beatsPerBar);
-    if (!info || !info.playable) return;
+    var isA = (voice === 'A');
+    var k = isA ? this.scanA : this.scanB;
+    var cur = isA ? this.cursorA : this.cursorB;
+    var item = effectiveStep(P, this.chordPitches(), voice, k, this.bpm, this.beatsPerBar, cur);
+    if (isA) this.scanA++; else this.scanB++;
+    if (!item) return;
+    if (item.effBeat < beatNow - lateTolBeat) return; // zalegly krok pominiety
+    if (item.playable) this.pending.push(item);
+  };
 
+  Sim.prototype._fireEffectiveItem = function (item, now) {
+    var info = item.info;
+    if (!info || !item.playable) return;
     var primary = null;
     for (var i = 0; i < info.notes.length; i++) {
       if (info.notes[i].playable) { primary = info.notes[i]; break; }
@@ -777,10 +1054,12 @@
     if (!primary) return;
     if (info.isA) { this.lastIdxA = primary.idx; this.lastNoteA = primary.pitch; }
     else { this.lastIdxB = primary.idx; this.lastNoteB = primary.pitch; }
-
+    var durMs = info.durationBeats * 60000.0 / this.bpm;
+    if (durMs < 8) durMs = 8;
     for (var ni = 0; ni < info.notes.length; ni++) {
       var note = info.notes[ni];
       if (!note.playable) continue;
+      var vel = item.velocities[ni];
       var meta = {};
       for (var key in info) if (Object.prototype.hasOwnProperty.call(info, key)) meta[key] = info[key];
       meta.idx = note.idx;
@@ -790,12 +1069,21 @@
       meta.pitchName = note.pitchName;
       meta.playable = note.playable;
       meta.accentApplied = note.accentApplied;
-      meta.velocity = note.velocity;
+      meta.velocity = vel;
       meta.notes = info.notes;
       meta.kind = 'on';
-      meta.scheduledAt = (due === undefined ? now : due);
-      this.hammer(voice, note.pitch, note.velocity, now, now + info.durationMs, meta);
+      meta.beats = item.effBeat;
+      meta.nominalBeats = item.nominalBeat;
+      meta.grooveShift = item.effBeat - item.nominalBeat;
+      meta.scheduledAt = now;
+      this.hammer(item.voice, note.pitch, vel, now, now + durMs, meta);
     }
+  };
+
+  // Zgodnosciowy wrapper: nominalny krok bez kolejki.
+  Sim.prototype.fireStep = function (voice, k, now) {
+    var item = effectiveStep(this.P, this.chordPitches(), voice, k, this.bpm, this.beatsPerBar, emptyCursor());
+    if (item && item.playable) this._fireEffectiveItem(item, now);
   };
 
   Sim.prototype.hammer = function (voice, pitch, vel, onMs, offMs, meta) {
@@ -876,7 +1164,8 @@
       aNote: this.lastNoteA, bNote: this.lastNoteB,
       bpm: Math.round(this.bpm * 10) / 10,
       beatsPerBar: this.beatsPerBar,
-      ladder: ladder
+      ladder: ladder,
+      groove: grooveDisplayState(P)
     };
   };
 
@@ -884,6 +1173,8 @@
     BASE_RATES: BASE_RATES, BASE_RATE_LABELS: BASE_RATE_LABELS,
     RATE_MULTIPLIERS: RATE_MULTIPLIERS, RATE_MODE_LABELS: RATE_MODE_LABELS,
     RATE_SUFFIXES: RATE_SUFFIXES, SHAPE_LABELS: SHAPE_LABELS, SHAPE_MAX: SHAPE_MAX,
+    GROOVE_DATA: GROOVE_DATA, GROOVE_TEMPLATES: GROOVE_TEMPLATES, GROOVE_OPTIONS: GROOVE_OPTIONS,
+    GROOVE_BASE_OPTIONS: GROOVE_BASE_OPTIONS, GROOVE_BASE_BEATS: GROOVE_BASE_BEATS,
     TICK_MS: TICK_MS, START_DELAY_MS: START_DELAY_MS, GRACE_MS: GRACE_MS, LATE_SKIP_MS: LATE_SKIP_MS,
     DEFAULTS: DEFAULTS, PARAMS: PARAMS, GROUP_LABELS: GROUP_LABELS,
     clamp: clamp, clampInt: clampInt, cloneDefaults: cloneDefaults,
@@ -892,6 +1183,11 @@
     activeCountAtBar: activeCountAtBar, driftAtBar: driftAtBar,
     contourIndex: contourIndex, contourIndices: contourIndices, contourPeriod: contourPeriod, contourDescription: contourDescription,
     sequenceCycle: sequenceCycle,
-    evaluateStep: evaluateStep, Sim: Sim
+    evaluateStep: evaluateStep,
+    activeGrooveTemplate: activeGrooveTemplate, grooveBaseBeats: grooveBaseBeats,
+    grooveOffsetAt: grooveOffsetAt, grooveVelocityFactorAt: grooveVelocityFactorAt,
+    hash01: hash01, grooveLookaheadBeats: grooveLookaheadBeats,
+    emptyCursor: emptyCursor, effectiveStep: effectiveStep, grooveDisplayState: grooveDisplayState,
+    Sim: Sim
   };
 }));

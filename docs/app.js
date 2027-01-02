@@ -26,7 +26,7 @@
   }
   function prefersReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function paramByKey(key) { for (var i = 0; i < M.PARAMS.length; i++) if (M.PARAMS[i].key === key) return M.PARAMS[i]; return null; }
-  var GROUP_LABEL = { process: 'Process', drift: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output' };
+  var GROUP_LABEL = { process: 'Process', drift: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', performance: 'Hold', groove: 'Groove' };
   var PARAM_VIEW = {
     octaves: 'process', startnotes: 'process', targetnotes: 'process', evolvebars: 'process',
     driftbars: 'drift', driftsteps: 'drift', velocity: 'output', accent: 'output',
@@ -200,7 +200,7 @@
     }).slice(0, 4);
     return '' +
       '<button type="button" class="panel-back" data-panel-overview>← Wszystkie widoki</button>' +
-      '<div class="kicker">Widok ' + v.num + ' z 8 <span class="count">· ' + esc(v.short) + '</span></div>' +
+      '<div class="kicker">Widok ' + v.num + ' z ' + C.views.length + ' <span class="count">· ' + esc(v.short) + '</span></div>' +
       '<h2>' + esc(v.title) + '</h2>' +
       '<p class="lead">' + fmtText(v.lead) + '</p>' +
       '<p class="body">' + fmtText(v.body) + '</p>' +
@@ -559,7 +559,7 @@
   }
   function sheetParams() {
     var s = state.sheet;
-    var groups = [['all', 'Wszystkie grupy'], ['process', 'Process'], ['voiceA', 'Voice A'], ['voiceB', 'Voice B'], ['output', 'Output']];
+    var groups = [['all', 'Wszystkie grupy'], ['process', 'Process'], ['voiceA', 'Voice A'], ['voiceB', 'Voice B'], ['output', 'Output'], ['performance', 'Hold'], ['groove', 'Groove']];
     var rows = M.PARAMS.map(function (p) {
       return '<tr data-param-row="' + p.key + '" data-group="' + p.group + '">' +
         '<td><span class="param-name">' + esc(p.shortname) + '</span><span class="param-long">' + esc(p.longname) + '</span></td>' +

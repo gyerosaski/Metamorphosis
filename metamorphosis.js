@@ -7,6 +7,21 @@ autowatch = 1;
 inlets = 1;
 outlets = 2;
 
+// Dane groove'ow (generowane przez build_grooves.py z paczki Grooves From Mars).
+// Plik metamorphosis_grooves.js lezy obok urzadzenia; brak danych = Groove Off.
+try { include("metamorphosis_grooves.js"); } catch (e) { /* optional include in tests/tools */ }
+var GROOVE_DATA = (typeof METAMORPHOSIS_GROOVES !== "undefined" && METAMORPHOSIS_GROOVES) ? METAMORPHOSIS_GROOVES : null;
+var GROOVE_TEMPLATES = (GROOVE_DATA && GROOVE_DATA.templates) ? GROOVE_DATA.templates : [];
+var GROOVE_OFFSET_SCALE = (GROOVE_DATA && GROOVE_DATA.offsetScale) ? GROOVE_DATA.offsetScale : 1000;
+var GROOVE_VELOCITY_SCALE = (GROOVE_DATA && GROOVE_DATA.velocityScale) ? GROOVE_DATA.velocityScale : 1000;
+var GROOVE_OPTIONS = ["Off"];
+for (var gi = 0; gi < GROOVE_TEMPLATES.length; gi++) GROOVE_OPTIONS.push(GROOVE_TEMPLATES[gi].label);
+var GROOVE_OPTION_MAX = GROOVE_OPTIONS.length - 1;
+var GROOVE_BASE_OPTIONS = ["Auto", "1/4", "1/8", "1/16", "1/32"];
+var GROOVE_BASE_BEATS = [0, 1.0, 0.5, 0.25, 0.125]; // 0 = Auto (native template base)
+var GROOVE_BASE_MAX = GROOVE_BASE_OPTIONS.length - 1;
+var MIN_ONSET_GAP = 0.0005; // beat; keeps distinct steps strictly ordered
+
 var BASE_RATES = [0.125, 0.25, 0.5, 1.0, 2.0];     // 1/32, 1/16, 1/8, 1/4, 1/2 (w beatach)
 var BASE_RATE_LABELS = ["1/32", "1/16", "1/8", "1/4", "1/2"];
 var RATE_MULTIPLIERS = [1.0, 2.0 / 3.0, 1.5];       // Straight, Triplet, Dotted
@@ -22,7 +37,9 @@ var P = {
   driftbars: 4, driftsteps: 1,
   aon: 1, arate: 2, aratemode: 0, ashape: 0, aoffset: 0, agate: 70, aoct: 0,
   bon: 1, brate: 1, bratemode: 0, bshape: 2, boffset: 0, bgate: 55, boct: 0,
-  velocity: 96, accent: 12, hold: 0
+  velocity: 96, accent: 12, hold: 0,
+  // Groove (globalny dla A i B): 0=Off; Amount skaluje timing/random/velocity.
+  groove: 0, grooveamount: 100, groovequantize: 0, groovevelocity: 0, grooverandom: 0, groovebase: 0
 };
 
 var TICK_MS = 4;
@@ -43,6 +60,14 @@ var running = false;
 var clockMs = 0, clockBeat = 0;
 var lastBeatSent = 0;
 var nextA = 0, nextB = 0;
+// Kolejka z wyprzedzeniem: scanA/scanB = nastepny krok do wyliczenia,
+// nextA/nextB = najstarszy niewyslany krok (dla podgladu i testow).
+var scanA = 0, scanB = 0;
+var pending = [];
+var cursorA = { prev: -Infinity, prevQB: -Infinity };
+var cursorB = { prev: -Infinity, prevQB: -Infinity };
+var firedCursorA = { prev: -Infinity, prevQB: -Infinity };
+var firedCursorB = { prev: -Infinity, prevQB: -Infinity };
 var active = [];
 var emptySince = -1;
 var tickTask = null;
@@ -62,6 +87,57 @@ var TRACE_EVENT_LIMIT = 384;
 var traceA = [], traceB = [];
 var previewA = [], previewB = [];
 var previewDirty = true, previewRunning = -1, previewBar = -1;
+
+// Widok panelu (Pattern/Ladder = kontrolki arpeggio, Groove = kontrolki groove'u).
+// Heroowny widok jest tylko UI: nie jest parametrem Live; wylacznosc zakladek
+// pilnuje patcher, a silnik wysyla script hide/show na outlet 2 -> thispatcher.
+var currentView = "pattern";
+var ARP_UI_NAMES = [
+  "param_octaves", "param_startnotes", "param_targetnotes", "param_evolvebars",
+  "param_driftbars", "param_driftsteps",
+  "param_aon", "param_arate", "param_aratemode", "param_ashape", "param_aoffset", "param_agate", "param_aoct",
+  "param_bon", "param_brate", "param_bratemode", "param_bshape", "param_boffset", "param_bgate", "param_boct",
+  "param_velocity", "param_accent",
+  "cap_a_on", "cap_a_rate", "cap_a_mode", "cap_a_shape",
+  "cap_b_on", "cap_b_rate", "cap_b_mode", "cap_b_shape",
+  "sep_process_voice_a", "sep_voice_a_b", "sep_below_voice_b", "sep_process_output",
+  "bar_voice_a", "bar_voice_b"
+];
+var GROOVE_UI_NAMES = [
+  "param_groove", "param_grooveamount", "param_groovequantize", "param_groovevelocity",
+  "param_grooverandom", "param_groovebase", "cap_groove", "cap_groove_base", "sep_groove_mid"
+];
+
+// Ustawia widocznosc boxa w patcherze. W Max/Live uzywamy bezposrednio
+// this.patcher.message("script", "hide"/"show", varname) - dziala niezawodnie
+// w trybie prezentacji; outlet 2 -> thispatcher zostaje jako fallback (testy).
+function setBoxVisible(name, visible) {
+  var done = false;
+  try {
+    var p = (this && this.patcher) || (typeof patcher !== "undefined" ? patcher : null);
+    if (p && typeof p.message === "function") {
+      p.message("script", visible ? "show" : "hide", name);
+      done = true;
+    }
+  } catch (e) { done = false; }
+  if (!done) {
+    try { outlet(2, "script", visible ? "show" : "hide", name); } catch (e2) {}
+  }
+}
+
+function applyViewVisibility() {
+  var showGroove = (currentView === "groove");
+  var i;
+  for (i = 0; i < ARP_UI_NAMES.length; i++) setBoxVisible(ARP_UI_NAMES[i], !showGroove);
+  for (i = 0; i < GROOVE_UI_NAMES.length; i++) setBoxVisible(GROOVE_UI_NAMES[i], showGroove);
+}
+function setView(v) { currentView = (v === "groove") ? "groove" : ((v === "ladder") ? "ladder" : "pattern"); applyViewVisibility(); }
+function viewpattern() { setView("pattern"); }
+function viewladder() { setView("ladder"); }
+function viewgroove() { setView("groove"); }
+function msg_viewpattern() { setView("pattern"); }
+function msg_viewladder() { setView("ladder"); }
+function msg_viewgroove() { setView("groove"); }
 
 var midiStatus = 0;
 var midiData = [];
@@ -164,7 +240,13 @@ function targetnotes(v) { P.targetnotes = clampInt(v, 1, 12); changed(); }
 function evolvebars(v) { P.evolvebars = clampInt(v, 1, 16); changed(); }
 function driftbars(v) { P.driftbars = clampInt(v, 0, 16); changed(); }
 function driftsteps(v) { P.driftsteps = clampInt(v, 1, 8); changed(); }
-function aon(v) { var n = v ? 1 : 0; if (!n && P.aon) releaseVoice("A"); P.aon = n; changed(); }
+function aon(v) {
+  var n = v ? 1 : 0;
+  if (!n && P.aon) { releaseVoice("A"); clearVoicePending("A"); }
+  P.aon = n;
+  if (n && running) resetVoiceQueue("A", nowMs());
+  changed();
+}
 function arate(v) {
   var n = clampInt(v, 0, BASE_RATE_MAX);
   if (n !== P.arate) { P.arate = n; resyncVoice("A"); }
@@ -179,7 +261,13 @@ function ashape(v) { P.ashape = clampInt(v, 0, SHAPE_MAX); changed(); }
 function aoffset(v) { P.aoffset = clampInt(v, -8, 8); changed(); }
 function agate(v) { P.agate = clamp(Number(v), 5, 200); changed(); }
 function aoct(v) { P.aoct = clampInt(v, -2, 2); changed(); }
-function bon(v) { var n = v ? 1 : 0; if (!n && P.bon) releaseVoice("B"); P.bon = n; changed(); }
+function bon(v) {
+  var n = v ? 1 : 0;
+  if (!n && P.bon) { releaseVoice("B"); clearVoicePending("B"); }
+  P.bon = n;
+  if (n && running) resetVoiceQueue("B", nowMs());
+  changed();
+}
 function brate(v) {
   var n = clampInt(v, 0, BASE_RATE_MAX);
   if (n !== P.brate) { P.brate = n; resyncVoice("B"); }
@@ -225,23 +313,38 @@ function hold(v) {
   changed();
 }
 
+function groove(v) {
+  var n = clampInt(v, 0, GROOVE_OPTION_MAX);
+  if (n === P.groove) return;
+  P.groove = n;
+  grooveChanged();
+}
+function grooveamount(v) { P.grooveamount = clampInt(v, 0, 200); grooveChanged(); }
+function groovequantize(v) { P.groovequantize = clampInt(v, 0, 100); grooveChanged(); }
+function groovevelocity(v) { P.groovevelocity = clampInt(v, -100, 100); grooveChanged(); }
+function grooverandom(v) { P.grooverandom = clampInt(v, 0, 100); grooveChanged(); }
+function groovebase(v) { P.groovebase = clampInt(v, 0, GROOVE_BASE_MAX); grooveChanged(); }
+
+function grooveChanged() {
+  if (running) {
+    resetVoiceQueue("A", nowMs());
+    resetVoiceQueue("B", nowMs());
+  }
+  previewDirty = true;
+  sendDisplay(true);
+}
+
 function changed() {
   previewDirty = true;
   sendDisplay(true);
 }
 
-// Po zmianie Rate/Mode przelicza najblizszy krok glosu na nowej siatce
-// (liczonej od startu procesu), tak aby nie zostal on odlozony o stary_k * nowy_krok.
+// Po zmianie Rate/Mode (lub parametru groove'u) przelicza najblizszy krok glosu
+// na nowej siatce: pierwszy krok, ktorego efektywny (pogroovowany) onset wypada
+// na/biezacym beacie lub po nim.
 function resyncVoice(voice) {
   if (!running) return;
-  var isA = (voice === "A");
-  var stepBeats = rateBeats(isA ? P.arate : P.brate,
-                            isA ? P.aratemode : P.bratemode);
-  if (!(stepBeats > 0)) return;
-  var beat = beatAt(nowMs());
-  var k = beat > 0 ? Math.ceil(beat / stepBeats - 1e-9) : 0;
-  if (k < 0) k = 0;
-  if (isA) nextA = k; else nextB = k;
+  resetVoiceQueue(voice, nowMs());
   previewDirty = true;
 }
 
@@ -538,6 +641,10 @@ function startProcess(now) {
   lastBeatSent = 0;
   nextA = 0;
   nextB = 0;
+  scanA = 0; scanB = 0;
+  pending = [];
+  cursorA = emptyCursor(); cursorB = emptyCursor();
+  firedCursorA = emptyCursor(); firedCursorB = emptyCursor();
   emptySince = -1;
   lastIdxA = -1; lastIdxB = -1; lastNoteA = -1; lastNoteB = -1;
   lastDisplayKey = "";
@@ -551,6 +658,10 @@ function stopFromIdle() {
   running = false;
   lastBeatSent = 0;
   emptySince = -1;
+  pending = [];
+  scanA = 0; scanB = 0;
+  cursorA = emptyCursor(); cursorB = emptyCursor();
+  firedCursorA = emptyCursor(); firedCursorB = emptyCursor();
   lastIdxA = -1; lastIdxB = -1; lastNoteA = -1; lastNoteB = -1;
   resetTrace();
   sendDisplay(true);
@@ -567,6 +678,10 @@ function panic() {
   outExpr = {};
   emptySince = -1;
   nextA = 0; nextB = 0;
+  scanA = 0; scanB = 0;
+  pending = [];
+  cursorA = emptyCursor(); cursorB = emptyCursor();
+  firedCursorA = emptyCursor(); firedCursorB = emptyCursor();
   clockMs = 0; clockBeat = 0;
   lastIdxA = -1; lastIdxB = -1; lastNoteA = -1; lastNoteB = -1;
   midiStatus = 0; midiData = [];
@@ -590,6 +705,195 @@ function rateLabel(rateIdx, modeIdx) {
 
 function stepMs(rateIdx, modeIdx) {
   return rateBeats(rateIdx, modeIdx) * 60000.0 / bpm;
+}
+
+// ------------------------------------------------------------------ groove
+function activeGrooveTemplate() {
+  if (!(P.groove > 0) || P.groove > GROOVE_TEMPLATES.length) return null;
+  return GROOVE_TEMPLATES[P.groove - 1] || null;
+}
+
+function grooveBaseBeats() {
+  var tpl = activeGrooveTemplate();
+  if (!tpl) return 0.25;
+  var idx = clampInt(P.groovebase, 0, GROOVE_BASE_MAX);
+  if (idx === 0) return Number(tpl.baseBeats) || 0.25;
+  return GROOVE_BASE_BEATS[idx];
+}
+
+function grooveBaseLabel() {
+  return GROOVE_BASE_OPTIONS[clampInt(P.groovebase, 0, GROOVE_BASE_MAX)];
+}
+
+// Czasowe przesuniecie szablonu (w beatach, bez Amount) w punkcie `beat`.
+// Profil jest cykliczny (loopBeats) i interpolowany liniowo miedzy slotami
+// naturalnej siatki szablonu.
+function grooveOffsetAt(tpl, beat) {
+  if (!tpl || !tpl.offsets || !tpl.offsets.length) return 0;
+  var n = tpl.offsets.length;
+  var loop = Number(tpl.loopBeats) || 16;
+  var base = Number(tpl.baseBeats) || 0.25;
+  var phase = beat % loop;
+  if (phase < 0) phase += loop;
+  var x = phase / base;
+  var i = Math.floor(x) % n;
+  var f = x - Math.floor(x);
+  var j = (i + 1) % n;
+  return (tpl.offsets[i] * (1 - f) + tpl.offsets[j] * f) / GROOVE_OFFSET_SCALE;
+}
+
+// Wspolczynnik velocity (znormalizowany wzgledem sredniej 1.0) z najblizszego
+// slotu naturalnej siatki szablonu.
+function grooveVelocityFactorAt(tpl, beat) {
+  if (!tpl || !tpl.velocities || !tpl.velocities.length) return 1;
+  var n = tpl.velocities.length;
+  var loop = Number(tpl.loopBeats) || 16;
+  var base = Number(tpl.baseBeats) || 0.25;
+  var phase = beat % loop;
+  if (phase < 0) phase += loop;
+  var slot = Math.round(phase / base) % n;
+  if (slot < 0) slot += n;
+  return tpl.velocities[slot] / GROOVE_VELOCITY_SCALE;
+}
+
+// Deterministyczny humanizujacy jitter (0..1) z pary (glos, krok). Dzieki temu
+// podglad Pattern zgadza sie z odtwarzaniem, a kazdy takt/cykl ma inny jitter.
+function hash01(seed, k) {
+  var x = Math.sin((k + 1) * 127.1 + seed * 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+// Maksymalne przyspieszenie nuty przez groove/quantize/random (w beatach) - na
+// tyle z wyprzedzeniem scheduler musi kolejkowac kroki.
+function grooveLookaheadBeats() {
+  var tpl = activeGrooveTemplate();
+  if (!tpl) return 0;
+  var amount = P.grooveamount / 100;
+  var quant = P.groovequantize / 100;
+  if (amount === 0 && quant === 0) return 0;
+  var base = grooveBaseBeats();
+  var maxNative = Math.max(base, Number(tpl.baseBeats) || base);
+  var adv = 0.5 * base * quant + 0.5 * maxNative * amount +
+            0.5 * base * (P.grooverandom / 100) * amount + 0.02;
+  if (adv < 0) adv = 0;
+  return Math.min(2.0, adv);
+}
+
+function emptyCursor() { return { prev: -Infinity, prevQB: -Infinity }; }
+function copyCursor(c) { return { prev: c.prev, prevQB: c.prevQB }; }
+
+// Efektywny krok glosu: laczy nominalny stepInfo z groove'em, quantize, random
+// i profilem velocity. `cursor` (prev, prevQB) pilnuje kolejnosci nut w glosie.
+function computeEffectiveStep(voice, k, cursor) {
+  var info = stepInfo(voice, k);
+  if (!info) return null;
+  var before = copyCursor(cursor);
+  var tpl = activeGrooveTemplate();
+  var amount = P.grooveamount / 100;
+  var nominal = info.beats;
+  var eff = nominal, qb = nominal, anchor = nominal;
+  if (tpl) {
+    var base = grooveBaseBeats();
+    anchor = Math.round(nominal / base) * base;
+    qb = nominal + (anchor - nominal) * (P.groovequantize / 100);
+    var delta = grooveOffsetAt(tpl, anchor) * amount;
+    var rnd = (hash01(info.isA ? 1 : 2, k) * 2 - 1) *
+              0.5 * base * (P.grooverandom / 100) * amount;
+    var raw = qb + delta + rnd;
+    var merged = isFinite(cursor.prevQB) && Math.abs(qb - cursor.prevQB) < 1e-7;
+    var lower = 0;
+    if (isFinite(cursor.prev)) {
+      var need = merged ? cursor.prev : cursor.prev + MIN_ONSET_GAP;
+      if (need > lower) lower = need;
+    }
+    eff = Math.max(raw, lower);
+  }
+  cursor.prev = eff;
+  cursor.prevQB = qb;
+
+  var velDepth = (tpl && tpl.velocities) ? (P.groovevelocity / 100) * amount : 0;
+  var vf = velDepth !== 0 ? grooveVelocityFactorAt(tpl, anchor) : 1;
+  var vels = [];
+  var anyPlayable = false;
+  for (var i = 0; i < info.notes.length; i++) {
+    var n = info.notes[i];
+    var v = n.velocity;
+    if (n.playable) {
+      if (velDepth !== 0) v = clampInt(v * (1 + (vf - 1) * velDepth), 1, 127);
+      anyPlayable = true;
+    }
+    vels.push(v);
+  }
+  return {
+    voice: voice, isA: info.isA, k: k, info: info,
+    effBeat: eff, nominalBeat: nominal, qBeat: qb, anchorBeat: anchor,
+    velocities: vels, playable: anyPlayable,
+    cursorBefore: before, cursorAfter: copyCursor(cursor)
+  };
+}
+
+// Usuwa niewyslane kroki glosu z kolejki.
+function clearVoicePending(voice) {
+  if (!pending.length) return;
+  var keep = [];
+  for (var i = 0; i < pending.length; i++) {
+    if (pending[i].voice !== voice) keep.push(pending[i]);
+  }
+  pending = keep;
+}
+
+// Ustawia nextA/nextB na najstarszy niewyslany krok (pending) lub scan.
+function refreshNext(voice) {
+  var isA = (voice === "A");
+  for (var i = 0; i < pending.length; i++) {
+    if (pending[i].voice === voice) {
+      if (isA) nextA = pending[i].k; else nextB = pending[i].k;
+      return;
+    }
+  }
+  if (isA) nextA = scanA; else nextB = scanB;
+}
+
+// Re-anchoring glosu: czysci kolejke i ustawia scan/next na pierwszy krok,
+// ktorego efektywny onset wypada na/biezacym beacie lub po nim.
+function resetVoiceQueue(voice, now) {
+  var isA = (voice === "A");
+  clearVoicePending(voice);
+  var stepBeats = rateBeats(isA ? P.arate : P.brate, isA ? P.aratemode : P.bratemode);
+  if (!running || !(stepBeats > 0)) {
+    if (isA) { scanA = 0; nextA = 0; cursorA = emptyCursor(); firedCursorA = emptyCursor(); }
+    else { scanB = 0; nextB = 0; cursorB = emptyCursor(); firedCursorB = emptyCursor(); }
+    return;
+  }
+  var beat = beatAt(now);
+  var k = 0;
+  if (beat > 0) k = Math.max(0, Math.floor((beat - 2.0) / stepBeats));
+  var cur = emptyCursor();
+  var guard = 0;
+  while (guard++ < 16384) {
+    var probeCursor = copyCursor(cur);
+    var item = computeEffectiveStep(voice, k, probeCursor);
+    if (!item) {
+      // brak akordu: zachowaj dotychczasowa nominalna regule re-anchoringu
+      k = beat > 0 ? Math.ceil(beat / stepBeats - 1e-9) : 0;
+      cur = emptyCursor();
+      break;
+    }
+    if (item.effBeat >= beat - 1e-7) break;
+    cur = item.cursorAfter;
+    k++;
+  }
+  if (isA) { scanA = k; nextA = k; cursorA = cur; firedCursorA = emptyCursor(); }
+  else { scanB = k; nextB = k; cursorB = cur; firedCursorB = emptyCursor(); }
+}
+
+function totalPending(voice) {
+  if (voice) {
+    var n = 0;
+    for (var i = 0; i < pending.length; i++) if (pending[i].voice === voice) n++;
+    return n;
+  }
+  return pending.length;
 }
 
 function buildLadder(pitches, octaves) {
@@ -824,6 +1128,14 @@ function sequenceCycle() {
     }
     L = lcmInt(L, LB);
   }
+  // Groove z aktywnym Amount (timing/velocity/random) wnosi wlasna petle
+  // loopBeats; cykl w taktach musi byc wielokrotnoscia tej petli.
+  var gtpl = activeGrooveTemplate();
+  if (gtpl && P.grooveamount > 0) {
+    var grooveUnits = Math.round((Number(gtpl.loopBeats) || 16) * SCALE);
+    var barsNeeded = grooveUnits / gcdInt(grooveUnits, D);
+    L = lcmInt(L, barsNeeded);
+  }
   return { pre: pre, len: L };
 }
 
@@ -904,6 +1216,25 @@ function compactEvents(info) {
   return out;
 }
 
+// Zdarzenie Pattern z efektywnego kroku (pogroovowany beat + velocity).
+function compactEffectiveEvent(item, idx) {
+  var info = item.info;
+  var note = info.notes[idx];
+  return [
+    info.k, round4(item.effBeat), note.pitch, round4(info.durationBeats),
+    item.velocities[idx], note.idx === 0 ? 1 : 0, info.A, info.ladderLen
+  ];
+}
+
+function compactEffectiveEvents(item) {
+  var out = [];
+  var info = item.info;
+  for (var i = 0; i < info.notes.length; i++) {
+    if (info.notes[i].playable) out.push(compactEffectiveEvent(item, i));
+  }
+  return out;
+}
+
 function resetTrace() {
   traceA = [];
   traceB = [];
@@ -921,7 +1252,9 @@ function trimTrace(list, windowStartBeat) {
   while (list.length > TRACE_EVENT_LIMIT) list.shift();
 }
 
-function buildPreviewVoice(voice, k0, horizon, out) {
+// Podglad: liczy efektywne kroki od k0 z kursorem odpowiadajacym kolejce
+// (dzieki temu pv = to, co faktycznie zagra scheduler).
+function buildPreviewVoice(voice, k0, horizon, out, startCursor) {
   var isA = (voice === "A");
   if (isA ? !P.aon : !P.bon) return;
   var rate = isA ? P.arate : P.brate;
@@ -929,15 +1262,29 @@ function buildPreviewVoice(voice, k0, horizon, out) {
   var stepBeats = rateBeats(rate, mode);
   if (!(stepBeats > 0)) return;
   var k = Math.max(0, Math.round(Number(k0) || 0));
+  var cur = startCursor ? copyCursor(startCursor) : emptyCursor();
   var guard = 0;
-  while (k * stepBeats < horizon - 1e-9 && guard++ < 1024) {
-    var info = stepInfo(voice, k);
-    if (info && info.playable) {
-      var evs = compactEvents(info);
+  while (guard++ < 4096) {
+    var item = computeEffectiveStep(voice, k, cur);
+    if (!item) break;
+    if (item.effBeat >= horizon - 1e-9) break;
+    if (item.playable) {
+      var evs = compactEffectiveEvents(item);
       for (var e = 0; e < evs.length; e++) out.push(evs[e]);
     }
     k++;
   }
+}
+
+function previewStart(voice) {
+  // Pierwszy niewyslany krok: jesli czeka w kolejce, uzyj jego kursora "before".
+  for (var i = 0; i < pending.length; i++) {
+    if (pending[i].voice === voice) {
+      return { k: pending[i].k, cursor: pending[i].cursorBefore };
+    }
+  }
+  var isA = (voice === "A");
+  return { k: isA ? scanA : scanB, cursor: isA ? cursorA : cursorB };
 }
 
 function rebuildPreview(barNow) {
@@ -946,8 +1293,15 @@ function rebuildPreview(barNow) {
   var horizon = running
     ? (barNow + PATTERN_HALF_BARS + 1) * beatsPerBar
     : (PATTERN_BARS * beatsPerBar);
-  buildPreviewVoice("A", running ? nextA : 0, horizon, previewA);
-  buildPreviewVoice("B", running ? nextB : 0, horizon, previewB);
+  if (running) {
+    var sa = previewStart("A");
+    var sbv = previewStart("B");
+    buildPreviewVoice("A", sa.k, horizon, previewA, sa.cursor);
+    buildPreviewVoice("B", sbv.k, horizon, previewB, sbv.cursor);
+  } else {
+    buildPreviewVoice("A", 0, horizon, previewA, emptyCursor());
+    buildPreviewVoice("B", 0, horizon, previewB, emptyCursor());
+  }
   previewDirty = false;
   previewRunning = running ? 1 : 0;
   previewBar = barNow;
@@ -961,6 +1315,47 @@ function ensureTask() {
   tickTask.repeat();
 }
 
+// Kolejkuje nastepny krok glosu (o ile jego nominalny czas miesci sie w oknie
+// wyprzedzenia). Zwraca liczbe zakolejkowanych krokow (0/1).
+function queueStep(voice, beatNow, lateTolBeat) {
+  var isA = (voice === "A");
+  var k = isA ? scanA : scanB;
+  var cur = isA ? cursorA : cursorB;
+  var item = computeEffectiveStep(voice, k, cur);
+  if (isA) scanA++; else scanB++;
+  if (!item) return;
+  if (item.effBeat < beatNow - lateTolBeat) {
+    // zalegly krok (np. po dlugim przestoju) - pomijamy, kursor juz przesuniety
+    previewDirty = true;
+    return;
+  }
+  if (item.playable) pending.push(item);
+}
+
+// Odpala zakolejkowany krok: aktualizuje Ladder/Pattern i wysyla MIDI.
+function fireEffectiveItem(item, now) {
+  var info = item.info;
+  if (!info || !item.playable) return;
+  var evs = compactEffectiveEvents(item);
+  if (!evs.length) return;
+  var primary = -1;
+  for (var i = 0; i < info.notes.length; i++) {
+    if (info.notes[i].playable) { primary = i; break; }
+  }
+  if (primary < 0) return;
+  if (info.isA) { lastIdxA = info.notes[primary].idx; lastNoteA = info.notes[primary].pitch; }
+  else { lastIdxB = info.notes[primary].idx; lastNoteB = info.notes[primary].pitch; }
+  var trace = info.isA ? traceA : traceB;
+  for (var t = 0; t < evs.length; t++) trace.push(evs[t]);
+  previewDirty = true;
+  var durMs = info.durationBeats * 60000.0 / bpm;
+  if (durMs < 8) durMs = 8;
+  for (var n = 0; n < info.notes.length; n++) {
+    var note = info.notes[n];
+    if (note.playable) hammer(item.voice, note, now, now + durMs, item.velocities[n]);
+  }
+}
+
 function tick() {
   var now = nowMs();
   if (running) {
@@ -968,28 +1363,34 @@ function tick() {
     else if (emptySince >= 0 && (now - emptySince) > GRACE_MS) { stopFromIdle(); return; }
 
     if (now >= clockMs) {
-      var zero = beatZeroMs();
-      var sA = stepMs(P.arate, P.aratemode);
-      var sB = stepMs(P.brate, P.bratemode);
-      // pomin zalegle kroki (np. po zmianie rate lub wlaczeniu glosu w trakcie)
-      if (P.aon) { while (zero + nextA * sA < now - LATE_SKIP_MS) { nextA++; previewDirty = true; } }
-      if (P.bon) { while (zero + nextB * sB < now - LATE_SKIP_MS) { nextB++; previewDirty = true; } }
-
+      var beatNow = beatAt(now);
+      var beatA = rateBeats(P.arate, P.aratemode);
+      var beatB = rateBeats(P.brate, P.bratemode);
+      var look = grooveLookaheadBeats();
+      var lateTolBeat = LATE_SKIP_MS * bpm / 60000.0;
+      var tolBeat = 0.5 * bpm / 60000.0 + 1e-9;
       var guard = 0;
-      while (running && guard++ < 64) {
-        var dueA = P.aon ? zero + nextA * sA : Infinity;
-        var dueB = P.bon ? zero + nextB * sB : Infinity;
-        var due = Math.min(dueA, dueB);
-        if (due > now + 0.5) break;
-        if (dueA <= dueB) {
-          nextA++;
-          previewDirty = true;
-          fireStep("A", nextA - 1, now);
-        } else {
-          nextB++;
-          previewDirty = true;
-          fireStep("B", nextB - 1, now);
+      while (running && guard++ < 512) {
+        var nomA = P.aon ? scanA * beatA : Infinity;
+        var nomB = P.bon ? scanB * beatB : Infinity;
+        var nextNom = Math.min(nomA, nomB);
+        if (nextNom > beatNow + look + tolBeat + 1e-9) break;
+        if (nomA <= nomB) queueStep("A", beatNow, lateTolBeat);
+        else queueStep("B", beatNow, lateTolBeat);
+      }
+      refreshNext("A");
+      refreshNext("B");
+      var fireGuard = 0;
+      while (running && pending.length && fireGuard++ < 512) {
+        var pick = -1, best = Infinity;
+        for (var pi = 0; pi < pending.length; pi++) {
+          if (pending[pi].effBeat < best - 1e-12) { best = pending[pi].effBeat; pick = pi; }
         }
+        if (pick < 0 || best > beatNow + tolBeat) break;
+        var item = pending.splice(pick, 1)[0];
+        if (item.isA) firedCursorA = item.cursorAfter; else firedCursorB = item.cursorAfter;
+        fireEffectiveItem(item, now);
+        refreshNext(item.voice);
       }
     }
   }
@@ -1012,24 +1413,10 @@ function tick() {
   if (now - lastDisplayMs >= dispEvery) sendDisplay(false);
 }
 
+// Zgodnosciowy wrapper (nominalny krok z pominieciem kolejki).
 function fireStep(voice, k, now) {
-  var info = stepInfo(voice, k);
-  if (!info || !info.playable) return;
-  var evs = compactEvents(info);
-  if (!evs.length) return;
-  var primary = null;
-  for (var i = 0; i < info.notes.length; i++) {
-    if (info.notes[i].playable) { primary = info.notes[i]; break; }
-  }
-  if (info.isA) { lastIdxA = primary.idx; lastNoteA = primary.pitch; }
-  else { lastIdxB = primary.idx; lastNoteB = primary.pitch; }
-  var trace = info.isA ? traceA : traceB;
-  for (var t = 0; t < evs.length; t++) trace.push(evs[t]);
-  previewDirty = true;
-  for (var n = 0; n < info.notes.length; n++) {
-    var note = info.notes[n];
-    if (note.playable) hammer(voice, note, now, now + info.durationMs);
-  }
+  var item = computeEffectiveStep(voice, k, emptyCursor());
+  if (item && item.playable) fireEffectiveItem(item, now);
 }
 
 // ------------------------------------------------------------------ MPE: kanaly i ekspresja
@@ -1188,8 +1575,10 @@ function prepareChannel(ch) {
   resetChannelExpr(ch);
 }
 
-function hammer(voice, note, now, offMs) {
-  var pitch = note.pitch, vel = note.velocity;
+function hammer(voice, note, now, offMs, velocityOverride) {
+  var pitch = note.pitch;
+  var vel = (velocityOverride !== undefined && velocityOverride !== null) ? velocityOverride : note.velocity;
+  vel = clampInt(vel, 1, 127);
   var ch = allocateChannel();
   if (!mpeActive()) {
     // legacy: jesli ta sama wysokosc juz brzmi na kanale wyjsciowym, najpierw note-off
@@ -1252,6 +1641,29 @@ function sendThru(bytes) {
 }
 
 // ------------------------------------------------------------------ display state
+// Kompaktowy stan groove'u dla hero (wykres) i testow.
+function grooveDisplayState() {
+  var tpl = activeGrooveTemplate();
+  var baseBeats = grooveBaseBeats();
+  if (!tpl) {
+    return {
+      on: 0, id: "", label: "Off", category: "",
+      amount: P.grooveamount, quantize: P.groovequantize,
+      velocity: P.groovevelocity, random: P.grooverandom,
+      base: clampInt(P.groovebase, 0, GROOVE_BASE_MAX), baseLabel: grooveBaseLabel(), baseBeats: baseBeats,
+      loopBeats: 0, nativeBase: 0, offsets: [], velocities: null
+    };
+  }
+  return {
+    on: 1, id: tpl.id, label: tpl.label, category: tpl.category,
+    amount: P.grooveamount, quantize: P.groovequantize,
+    velocity: P.groovevelocity, random: P.grooverandom,
+    base: clampInt(P.groovebase, 0, GROOVE_BASE_MAX), baseLabel: grooveBaseLabel(), baseBeats: baseBeats,
+    loopBeats: tpl.loopBeats, nativeBase: tpl.baseBeats,
+    offsets: tpl.offsets, velocities: tpl.velocities
+  };
+}
+
 function sendDisplay(force) {
   var now = nowMs();
   var beat = running ? Math.max(0, beatAt(now)) : 0;
@@ -1299,6 +1711,7 @@ function sendDisplay(force) {
     beatsPerBar: beatsPerBar,
     lad: ladder,
     cyc: sequenceCycle(),
+    groove: grooveDisplayState(),
     tr: { a: traceA, b: traceB },
     pv: { a: previewA, b: previewB }
   };
@@ -1313,6 +1726,7 @@ function sendDisplay(force) {
 function loadbang() {
   ensureTask();
   readSong();
+  applyViewVisibility();
   sendDisplay(true);
 }
 
@@ -1320,6 +1734,7 @@ function loadbang() {
 function bang() {
   readSong();
   initTempoObserver();
+  applyViewVisibility();
   previewDirty = true;
   sendDisplay(true);
 }
