@@ -223,7 +223,7 @@
 					"presentation_rect": [
 						248.0,
 						8.0,
-						50.0,
+						55.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -304,9 +304,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						313.0,
+						323.0,
 						8.0,
-						50.0,
+						55.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -387,9 +387,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						378.0,
+						398.0,
 						8.0,
-						50.0,
+						55.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -470,9 +470,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						443.0,
+						473.0,
 						8.0,
-						50.0,
+						55.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -553,9 +553,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						508.0,
+						548.0,
 						8.0,
-						50.0,
+						55.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -636,9 +636,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						579.0,
+						623.0,
 						8.0,
-						48.0,
+						55.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -1999,9 +1999,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						642.0,
+						698.0,
 						8.0,
-						48.0,
+						55.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -2082,10 +2082,10 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						705.0,
-						8.0,
-						48.0,
-						47.0
+						697.0,
+						94.0,
+						56.0,
+						58.0
 					],
 					"saved_attribute_attributes": {
 						"valueof": {
@@ -2110,6 +2110,7 @@
 						}
 					},
 					"varname": "param_accent",
+					"hidden": 1,
 					"dialcolor": [
 						0.42,
 						0.42,
@@ -2162,15 +2163,15 @@
 					"patching_rect": [
 						182.0,
 						488.0,
-						48.0,
-						18.0
+						56.0,
+						22.0
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						180.0,
-						14.0,
-						48.0,
-						18.0
+						697.0,
+						30.0,
+						56.0,
+						22.0
 					],
 					"rounded": 2.0,
 					"saved_attribute_attributes": {
@@ -2226,6 +2227,7 @@
 					"text": "Hold",
 					"texton": "Hold",
 					"varname": "param_hold",
+					"hidden": 1,
 					"bgcolor": [
 						0.059,
 						0.059,
@@ -2326,14 +2328,14 @@
 					"patching_rect": [
 						258.0,
 						488.0,
-						340.0,
+						284.0,
 						22.0
 					],
 					"presentation": 1,
 					"presentation_rect": [
 						248.0,
 						30.0,
-						340.0,
+						284.0,
 						22.0
 					],
 					"saved_attribute_attributes": {
@@ -2456,7 +2458,7 @@
 					"presentation_rect": [
 						248.0,
 						94.0,
-						55.0,
+						56.0,
 						58.0
 					],
 					"saved_attribute_attributes": {
@@ -2538,9 +2540,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						398.0,
+						360.0,
 						94.0,
-						55.0,
+						56.0,
 						58.0
 					],
 					"saved_attribute_attributes": {
@@ -2622,9 +2624,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						548.0,
+						472.0,
 						94.0,
-						55.0,
+						56.0,
 						58.0
 					],
 					"saved_attribute_attributes": {
@@ -2706,9 +2708,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						698.0,
+						584.0,
 						94.0,
-						55.0,
+						56.0,
 						58.0
 					],
 					"saved_attribute_attributes": {
@@ -2791,14 +2793,14 @@
 					"patching_rect": [
 						30.0,
 						616.0,
-						150.0,
+						135.0,
 						22.0
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						603.0,
+						547.0,
 						30.0,
-						150.0,
+						135.0,
 						22.0
 					],
 					"rounded": 2.0,
@@ -3200,14 +3202,14 @@
 					"patching_rect": [
 						248.0,
 						500.0,
-						340.0,
+						284.0,
 						15.0
 					],
 					"presentation": 1,
 					"presentation_rect": [
 						248.0,
 						12.0,
-						340.0,
+						284.0,
 						15.0
 					],
 					"saved_attribute_attributes": {
@@ -3237,16 +3239,16 @@
 					"numinlets": 0,
 					"numoutlets": 0,
 					"patching_rect": [
-						603.0,
+						547.0,
 						520.0,
-						150.0,
+						135.0,
 						14.0
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						603.0,
+						547.0,
 						12.0,
-						150.0,
+						135.0,
 						14.0
 					],
 					"saved_attribute_attributes": {
@@ -3395,16 +3397,16 @@
 					"numoutlets": 0,
 					"orientation": 0,
 					"patching_rect": [
-						627.0,
+						678.0,
 						572.0,
-						16.0,
+						20.0,
 						47.0
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						627.0,
+						678.0,
 						8.0,
-						16.0,
+						20.0,
 						47.0
 					],
 					"saved_attribute_attributes": {
@@ -3492,7 +3494,7 @@
 			{
 				"box": {
 					"border": 1.0,
-					"id": "sep_groove_mid",
+					"id": "sep_playstyle_mid",
 					"ignoreclick": 1,
 					"justification": 1,
 					"linecolor": [
@@ -3523,7 +3525,7 @@
 							"expression": "themecolor.live_surface_frame"
 						}
 					},
-					"varname": "sep_groove_mid",
+					"varname": "sep_playstyle_mid",
 					"hidden": 1
 				}
 			},
@@ -3554,7 +3556,7 @@
 					"presentation_rect": [
 						16.0,
 						14.0,
-						52.0,
+						58.0,
 						18.0
 					],
 					"rounded": 0.0,
@@ -3699,9 +3701,9 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						72.0,
+						80.0,
 						14.0,
-						50.0,
+						54.0,
 						18.0
 					],
 					"rounded": 0.0,
@@ -3823,12 +3825,12 @@
 			},
 			{
 				"box": {
-					"annotation": "Przełącza panel na kontrolki groove'u i wykres odchyłek czasowych wybranego szablonu z podglądem pętli i playheadem.",
-					"annotation_name": "Widok groove'u",
+					"annotation": "Przełącza panel na kontrolki stylu gry: Hold, Accent oraz groove z wykresem odchyłek czasowych szablonu, podglądem pętli i playheadem.",
+					"annotation_name": "Widok Playstyle",
 					"appearance": 0,
 					"fontname": "Ableton Sans Small",
 					"fontsize": 9.0,
-					"id": "view_groove",
+					"id": "view_playstyle",
 					"maxclass": "live.text",
 					"mode": 1,
 					"numinlets": 1,
@@ -3846,16 +3848,16 @@
 					],
 					"presentation": 1,
 					"presentation_rect": [
-						126.0,
+						140.0,
 						14.0,
-						50.0,
+						72.0,
 						18.0
 					],
 					"rounded": 0.0,
 					"saved_attribute_attributes": {
 						"valueof": {
-							"parameter_longname": "View Groove",
-							"parameter_shortname": "Groove",
+							"parameter_longname": "View Playstyle",
+							"parameter_shortname": "Playstyle",
 							"parameter_type": 2,
 							"parameter_mmin": 0.0,
 							"parameter_mmax": 1.0,
@@ -3903,9 +3905,9 @@
 							"expression": "themecolor.live_lcd_title"
 						}
 					},
-					"text": "Groove",
-					"texton": "Groove",
-					"varname": "view_groove",
+					"text": "Playstyle",
+					"texton": "Playstyle",
+					"varname": "view_playstyle",
 					"bgcolor": [
 						0.059,
 						0.059,
@@ -4043,7 +4045,7 @@
 			},
 			{
 				"box": {
-					"id": "msg_view_groove_off_by_pattern",
+					"id": "msg_view_playstyle_off_by_pattern",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -4152,7 +4154,7 @@
 			},
 			{
 				"box": {
-					"id": "msg_view_groove_off_by_ladder",
+					"id": "msg_view_playstyle_off_by_ladder",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -4188,7 +4190,7 @@
 			},
 			{
 				"box": {
-					"id": "prep_view_groove",
+					"id": "prep_view_playstyle",
 					"maxclass": "newobj",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -4196,17 +4198,17 @@
 						""
 					],
 					"patching_rect": [
-						980.0,
+						1460.0,
 						700.0,
 						120.0,
 						20.0
 					],
-					"text": "prepend viewgroove"
+					"text": "prepend viewplaystyle"
 				}
 			},
 			{
 				"box": {
-					"id": "sel_view_groove",
+					"id": "sel_view_playstyle",
 					"maxclass": "newobj",
 					"numinlets": 1,
 					"numoutlets": 2,
@@ -4216,7 +4218,7 @@
 					],
 					"patching_rect": [
 						640.0,
-						796.0,
+						874.0,
 						90.0,
 						20.0
 					],
@@ -4225,7 +4227,7 @@
 			},
 			{
 				"box": {
-					"id": "msg_view_groove_restore",
+					"id": "msg_view_playstyle_restore",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -4243,7 +4245,7 @@
 			},
 			{
 				"box": {
-					"id": "msg_view_pattern_off_by_groove",
+					"id": "msg_view_pattern_off_by_playstyle",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -4261,7 +4263,7 @@
 			},
 			{
 				"box": {
-					"id": "msg_view_ladder_off_by_groove",
+					"id": "msg_view_ladder_off_by_playstyle",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -4279,7 +4281,7 @@
 			},
 			{
 				"box": {
-					"id": "msg_init_view_groove",
+					"id": "msg_init_view_playstyle",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -4328,12 +4330,12 @@
 						80.0,
 						20.0
 					],
-					"text": "script show param_octaves, script show param_startnotes, script show param_targetnotes, script show param_evolvebars, script show param_driftbars, script show param_driftsteps, script show param_aon, script show param_arate, script show param_aratemode, script show param_ashape, script show param_aoffset, script show param_agate, script show param_aoct, script show param_bon, script show param_brate, script show param_bratemode, script show param_bshape, script show param_boffset, script show param_bgate, script show param_boct, script show param_velocity, script show param_accent, script show cap_a_on, script show cap_a_rate, script show cap_a_mode, script show cap_a_shape, script show cap_b_on, script show cap_b_rate, script show cap_b_mode, script show cap_b_shape, script show sep_process_voice_a, script show sep_voice_a_b, script show sep_below_voice_b, script show sep_process_output, script show bar_voice_a, script show bar_voice_b, script hide param_groove, script hide param_grooveamount, script hide param_groovequantize, script hide param_groovevelocity, script hide param_grooverandom, script hide param_groovebase, script hide cap_groove, script hide cap_groove_base, script hide sep_groove_mid"
+					"text": "script show param_octaves, script show param_startnotes, script show param_targetnotes, script show param_evolvebars, script show param_driftbars, script show param_driftsteps, script show param_aon, script show param_arate, script show param_aratemode, script show param_ashape, script show param_aoffset, script show param_agate, script show param_aoct, script show param_bon, script show param_brate, script show param_bratemode, script show param_bshape, script show param_boffset, script show param_bgate, script show param_boct, script show param_velocity, script show cap_a_on, script show cap_a_rate, script show cap_a_mode, script show cap_a_shape, script show cap_b_on, script show cap_b_rate, script show cap_b_mode, script show cap_b_shape, script show sep_process_voice_a, script show sep_voice_a_b, script show sep_below_voice_b, script show sep_process_output, script show bar_voice_a, script show bar_voice_b, script hide param_hold, script hide param_accent, script hide param_groove, script hide param_grooveamount, script hide param_groovequantize, script hide param_groovevelocity, script hide param_grooverandom, script hide param_groovebase, script hide cap_groove, script hide cap_groove_base, script hide sep_playstyle_mid"
 				}
 			},
 			{
 				"box": {
-					"id": "msg_vis_show_groove",
+					"id": "msg_vis_show_playstyle",
 					"maxclass": "message",
 					"numinlets": 1,
 					"numoutlets": 1,
@@ -4346,7 +4348,7 @@
 						80.0,
 						20.0
 					],
-					"text": "script show param_groove, script show param_grooveamount, script show param_groovequantize, script show param_groovevelocity, script show param_grooverandom, script show param_groovebase, script show cap_groove, script show cap_groove_base, script show sep_groove_mid, script hide param_octaves, script hide param_startnotes, script hide param_targetnotes, script hide param_evolvebars, script hide param_driftbars, script hide param_driftsteps, script hide param_aon, script hide param_arate, script hide param_aratemode, script hide param_ashape, script hide param_aoffset, script hide param_agate, script hide param_aoct, script hide param_bon, script hide param_brate, script hide param_bratemode, script hide param_bshape, script hide param_boffset, script hide param_bgate, script hide param_boct, script hide param_velocity, script hide param_accent, script hide cap_a_on, script hide cap_a_rate, script hide cap_a_mode, script hide cap_a_shape, script hide cap_b_on, script hide cap_b_rate, script hide cap_b_mode, script hide cap_b_shape, script hide sep_process_voice_a, script hide sep_voice_a_b, script hide sep_below_voice_b, script hide sep_process_output, script hide bar_voice_a, script hide bar_voice_b"
+					"text": "script show param_hold, script show param_accent, script show param_groove, script show param_grooveamount, script show param_groovequantize, script show param_groovevelocity, script show param_grooverandom, script show param_groovebase, script show cap_groove, script show cap_groove_base, script show sep_playstyle_mid, script hide param_octaves, script hide param_startnotes, script hide param_targetnotes, script hide param_evolvebars, script hide param_driftbars, script hide param_driftsteps, script hide param_aon, script hide param_arate, script hide param_aratemode, script hide param_ashape, script hide param_aoffset, script hide param_agate, script hide param_aoct, script hide param_bon, script hide param_brate, script hide param_bratemode, script hide param_bshape, script hide param_boffset, script hide param_bgate, script hide param_boct, script hide param_velocity, script hide cap_a_on, script hide cap_a_rate, script hide cap_a_mode, script hide cap_a_shape, script hide cap_b_on, script hide cap_b_rate, script hide cap_b_mode, script hide cap_b_shape, script hide sep_process_voice_a, script hide sep_voice_a_b, script hide sep_below_voice_b, script hide sep_process_output, script hide bar_voice_a, script hide bar_voice_b"
 				}
 			}
 		],
@@ -5218,7 +5220,7 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_view_groove_off_by_pattern",
+						"msg_view_playstyle_off_by_pattern",
 						0
 					],
 					"source": [
@@ -5230,11 +5232,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"view_groove",
+						"view_playstyle",
 						0
 					],
 					"source": [
-						"msg_view_groove_off_by_pattern",
+						"msg_view_playstyle_off_by_pattern",
 						0
 					]
 				}
@@ -5338,7 +5340,7 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_view_groove_off_by_ladder",
+						"msg_view_playstyle_off_by_ladder",
 						0
 					],
 					"source": [
@@ -5350,11 +5352,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"view_groove",
+						"view_playstyle",
 						0
 					],
 					"source": [
-						"msg_view_groove_off_by_ladder",
+						"msg_view_playstyle_off_by_ladder",
 						0
 					]
 				}
@@ -5362,11 +5364,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"sel_view_groove",
+						"sel_view_playstyle",
 						0
 					],
 					"source": [
-						"view_groove",
+						"view_playstyle",
 						0
 					]
 				}
@@ -5374,11 +5376,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_view_groove_restore",
+						"msg_view_playstyle_restore",
 						0
 					],
 					"source": [
-						"sel_view_groove",
+						"sel_view_playstyle",
 						0
 					]
 				}
@@ -5386,11 +5388,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"view_groove",
+						"view_playstyle",
 						0
 					],
 					"source": [
-						"msg_view_groove_restore",
+						"msg_view_playstyle_restore",
 						0
 					]
 				}
@@ -5398,11 +5400,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"prep_view_groove",
+						"prep_view_playstyle",
 						0
 					],
 					"source": [
-						"sel_view_groove",
+						"sel_view_playstyle",
 						1
 					]
 				}
@@ -5414,7 +5416,7 @@
 						0
 					],
 					"source": [
-						"prep_view_groove",
+						"prep_view_playstyle",
 						0
 					]
 				}
@@ -5426,7 +5428,7 @@
 						0
 					],
 					"source": [
-						"prep_view_groove",
+						"prep_view_playstyle",
 						0
 					]
 				}
@@ -5434,11 +5436,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_view_pattern_off_by_groove",
+						"msg_view_pattern_off_by_playstyle",
 						0
 					],
 					"source": [
-						"sel_view_groove",
+						"sel_view_playstyle",
 						1
 					]
 				}
@@ -5450,7 +5452,7 @@
 						0
 					],
 					"source": [
-						"msg_view_pattern_off_by_groove",
+						"msg_view_pattern_off_by_playstyle",
 						0
 					]
 				}
@@ -5458,11 +5460,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_view_ladder_off_by_groove",
+						"msg_view_ladder_off_by_playstyle",
 						0
 					],
 					"source": [
-						"sel_view_groove",
+						"sel_view_playstyle",
 						1
 					]
 				}
@@ -5474,7 +5476,7 @@
 						0
 					],
 					"source": [
-						"msg_view_ladder_off_by_groove",
+						"msg_view_ladder_off_by_playstyle",
 						0
 					]
 				}
@@ -5542,7 +5544,7 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_init_view_groove",
+						"msg_init_view_playstyle",
 						0
 					],
 					"source": [
@@ -5554,11 +5556,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"view_groove",
+						"view_playstyle",
 						0
 					],
 					"source": [
-						"msg_init_view_groove",
+						"msg_init_view_playstyle",
 						0
 					]
 				}
@@ -5590,11 +5592,11 @@
 			{
 				"patchline": {
 					"destination": [
-						"msg_vis_show_groove",
+						"msg_vis_show_playstyle",
 						0
 					],
 					"source": [
-						"prep_view_groove",
+						"prep_view_playstyle",
 						0
 					]
 				}
@@ -5618,7 +5620,7 @@
 						0
 					],
 					"source": [
-						"msg_vis_show_groove",
+						"msg_vis_show_playstyle",
 						0
 					]
 				}

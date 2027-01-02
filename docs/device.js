@@ -10,12 +10,11 @@
   var C = root.MetamorphosisContent;
   var P = root.MetamorphosisPanel;
   var UI = root.LiveUI;
-  var GROUP_LABEL = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', performance: 'Performance', groove: 'Groove' };
+  var GROUP_LABEL = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', playstyle: 'Playstyle' };
   var ARP_KEYS = [];
-  var GROOVE_KEYS = [];
+  var PLAYSTYLE_KEYS = [];
   Object.keys(P.DIAL_DEFS).concat(Object.keys(P.MENU_DEFS), Object.keys(P.TAB_DEFS), Object.keys(P.TOGGLE_DEFS)).forEach(function (k) {
-    if (k === 'hold') return;
-    if (k.indexOf('groove') === 0) GROOVE_KEYS.push(k); else ARP_KEYS.push(k);
+    if (P.isPlaystyleKey(k)) PLAYSTYLE_KEYS.push(k); else ARP_KEYS.push(k);
   });
   var META = {};
   M.PARAMS.forEach(function (p) { META[p.key] = p; });
@@ -45,7 +44,7 @@
       var d = P.TAB_DEFS[key], p = META[key];
       controls.tabs.push({
         key: key, rect: d.rect, options: p.options || d.options, accent: d.accent, def: p.def, label: p.label,
-        ariaLabel: ((p.group === 'voiceA' ? 'A ' : (p.group === 'voiceB' ? 'B ' : '')) + (p.group === 'groove' ? p.label : 'Rate Mode')) + ' — ' + infoTitle(key, p.label)
+        ariaLabel: ((p.group === 'voiceA' ? 'A ' : (p.group === 'voiceB' ? 'B ' : '')) + (key === 'groovebase' ? p.label : 'Rate Mode')) + ' — ' + infoTitle(key, p.label)
       });
     });
     Object.keys(P.TOGGLE_DEFS).forEach(function (key) {
@@ -96,8 +95,8 @@
     var zones = C.views.filter(function (v) { return v.region; }).map(function (v) {
       return { id: v.id, region: v.region };
     });
-    var viewLabels = { pattern: 'Pattern', ladder: 'Ladder', groove: 'Groove' };
-    var lcdViews = ['pattern', 'ladder', 'groove'].map(function (id) {
+    var viewLabels = { pattern: 'Pattern', ladder: 'Ladder', playstyle: 'Playstyle' };
+    var lcdViews = ['pattern', 'ladder', 'playstyle'].map(function (id) {
       var t = P.VIEW_TABS[id];
       return { id: id, label: viewLabels[id], rect: [t.x, t.y, t.w, t.h], ariaLabel: 'Widok LCD: ' + viewLabels[id] };
     });
@@ -106,7 +105,7 @@
     var arpCaptionCount = C.device.captions.length;
     var captionDefs = C.device.captions.map(function (r, i) {
       return { rect: r, zoom: i < 4 ? 'voiceA' : 'voiceB' };
-    }).concat(C.device.grooveCaptions.map(function (r) { return { rect: r, zoom: 'groove' }; }));
+    }).concat(C.device.playstyleCaptions.map(function (r) { return { rect: r, zoom: 'playstyle' }; }));
     var ui = new UI.Device({
       el: opts.el,
       viewport: opts.viewport,
@@ -114,7 +113,7 @@
       width: P.W, height: P.H,
       lcd: P.GEOM.lcd,
       lcdZoneId: 'lcd',
-      lcdAriaLabel: 'Panel LCD urządzenia: Pattern, Ladder lub Groove',
+      lcdAriaLabel: 'Panel LCD urządzenia: Pattern, Ladder lub Playstyle',
       lcdViews: lcdViews,
       initialLcdView: 'pattern',
       params: params,
@@ -142,38 +141,36 @@
     this._applyView(ui.lcdView || 'pattern', true);
   }
 
-  // Przelacza strone panelu (arp vs groove) w replice DOM: ukrywa nieaktywne
+  // Przelacza strone panelu (arp vs playstyle) w replice DOM: ukrywa nieaktywne
   // kontrolki, podpisy i strefy zoomu oraz przerysowuje kanwe panelu.
   Device.prototype._applyView = function (view, initial) {
     this._activeView = view;
-    var ui = this.ui, groove = view === 'groove';
+    var ui = this.ui, playstyle = view === 'playstyle';
     var el = (ui && ui.el) || this.el;
     if (ui.zoneNodes) {
       Object.keys(ui.zoneNodes).forEach(function (id) {
         var node = ui.zoneNodes[id];
         if (!node) return;
-        node.style.display = (groove ? (id === 'groove') : (id !== 'groove')) ? '' : 'none';
+        node.style.display = (playstyle ? (id === 'playstyle') : (id !== 'playstyle')) ? '' : 'none';
       });
     }
     if (el && el.querySelectorAll) {
       Array.prototype.forEach.call(el.querySelectorAll('[data-param]'), function (node) {
         var key = node.dataset.param;
-        if (key === 'hold') { node.style.display = ''; return; }
-        var isGroove = key.indexOf('groove') === 0;
-        node.style.display = (isGroove === groove) ? '' : 'none';
+        var isPlaystyle = P.isPlaystyleKey(key);
+        node.style.display = (isPlaystyle === playstyle) ? '' : 'none';
       });
     }
     if (ui.captionNodes) {
       for (var i = 0; i < ui.captionNodes.length; i++) {
-        var isG = i >= this._arpCaptionCount;
-        ui.captionNodes[i].style.display = (isG === groove) ? '' : 'none';
+        var isP = i >= this._arpCaptionCount;
+        ui.captionNodes[i].style.display = (isP === playstyle) ? '' : 'none';
       }
     }
     var L = ui.lcdTabNodes;
     if (L) {
       Object.keys(L).forEach(function (id) {
-        // Groove is hidden while the device is in another page? No: all three
-        // LCD tabs stay visible and clickable in every page.
+        // All three LCD tabs stay visible and clickable in every page.
         L[id].style.visibility = '';
       });
     }

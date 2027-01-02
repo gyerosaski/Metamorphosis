@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Metamorphosis — model dla interaktywnej dokumentacji.
  *
  * Niezależny od DOM moduł UMD. Odtwarza reguły silnika `metamorphosis.js`
@@ -167,50 +167,50 @@
       annotation: 'Ustawia podstawowe velocity generowanych nut: od 1 do 127. Do tej wartości dodawany jest Accent, gdy nuta wypada na pierwszym stopniu drabiny.'
     },
     {
-      key: 'accent', label: 'Accent', title: 'Akcent pierwszego stopnia', group: 'output',
+      key: 'accent', label: 'Accent', title: 'Akcent pierwszego stopnia', group: 'playstyle',
       shortname: 'Accent', longname: 'Accent', kind: 'range', min: 0, max: 40, def: 12,
       annotation: 'Ustawia wartość dodawaną do velocity, gdy grany jest pierwszy stopień drabiny: od 0 do 40. Wartość 0 wyłącza akcentowanie.'
     },
     {
-      key: 'hold', label: 'Hold', title: 'Podtrzymanie akordu', group: 'performance',
+      key: 'hold', label: 'Hold', title: 'Podtrzymanie akordu', group: 'playstyle',
       shortname: 'Hold', longname: 'Hold', kind: 'toggle', min: 0, max: 1, def: 0,
       annotation: 'Włącza podtrzymanie: po puszczeniu klawiszy arpeggio gra dalej zapamiętany akord. Kolejny klawisz po puszczeniu wszystkich zastępuje akord, a gdy trzymasz jakiś klawisz, nowe nuty dodają się, a powtórzone usuwają.'
     },
     {
-      key: 'groove', label: 'Groove', title: 'Wybór szablonu groove\'u', group: 'groove',
+      key: 'groove', label: 'Groove', title: 'Wybór szablonu groove\'u', group: 'playstyle',
       shortname: 'Groove', longname: 'Groove', kind: 'select', min: 0, max: GROOVE_OPTIONS.length - 1, def: 0,
       options: GROOVE_OPTIONS,
       annotation: 'Wybiera szablon rytmiczny z biblioteki Grooves From Mars albo Off. Szablon przesuwa czasy nut i może modyfikować velocity; działa globalnie na oba głosy.'
     },
     {
-      key: 'grooveamount', label: 'Amount', title: 'Siła groove\'u', group: 'groove',
+      key: 'grooveamount', label: 'Amount', title: 'Siła groove\'u', group: 'playstyle',
       shortname: 'Amount', longname: 'Groove Amount', kind: 'range', min: 0, max: 200, def: 100, unit: '%',
       annotation: 'Skaluje odchyłki czasowe, random i velocity z szablonu: 0% wyłącza efekt, 100% gra go w pełni, a wartości do 200% mocniej przesuwają nuty.'
     },
     {
-      key: 'groovequantize', label: 'Quantize', title: 'Kwantyzacja przed groove\'em', group: 'groove',
+      key: 'groovequantize', label: 'Quantize', title: 'Kwantyzacja przed groove\'em', group: 'playstyle',
       shortname: 'Quantize', longname: 'Groove Quantize', kind: 'range', min: 0, max: 100, def: 0, unit: '%',
       annotation: 'Ściąga nuty do najbliższego slotu siatki Base, zanim zadziała szablon: 0% zostawia oryginalny rytm, a 100% całkowicie kwantyzuje do wybranej siatki.'
     },
     {
-      key: 'groovevelocity', label: 'Velocity', title: 'Wpływ velocity szablonu', group: 'groove',
+      key: 'groovevelocity', label: 'Velocity', title: 'Wpływ velocity szablonu', group: 'playstyle',
       shortname: 'Velocity', longname: 'Groove Velocity', kind: 'range', min: -100, max: 100, def: 0, unit: '%',
       annotation: 'Określa, jak mocno profil velocity szablonu zmienia głośność nut: wartości dodatnie wzmacniają akcenty, ujemne je odwracają, a 0% wyłącza wpływ.'
     },
     {
-      key: 'grooverandom', label: 'Random', title: 'Humanizacja rytmu', group: 'groove',
+      key: 'grooverandom', label: 'Random', title: 'Humanizacja rytmu', group: 'playstyle',
       shortname: 'Random', longname: 'Groove Random', kind: 'range', min: 0, max: 100, def: 0, unit: '%',
       annotation: 'Dodaje deterministyczne losowe odchylenie czasowe każdemu krokowi, do połowy kroku Base przy 100%. Wartość 0% gra idealnie równo, a podgląd zgadza się z playbackiem.'
     },
     {
-      key: 'groovebase', label: 'Base', title: 'Siatka odniesienia groove\'u', group: 'groove',
+      key: 'groovebase', label: 'Base', title: 'Siatka odniesienia groove\'u', group: 'playstyle',
       shortname: 'Base', longname: 'Groove Base', kind: 'select', min: 0, max: GROOVE_BASE_MAX, def: 0,
       options: GROOVE_BASE_OPTIONS,
       annotation: 'Wybiera siatkę, względem której liczony jest szablon i kwantyzacja: Auto używa naturalnej siatki szablonu (1/8 lub 1/16), a pozostałe opcje wymuszają 1/4, 1/8, 1/16 lub 1/32.'
     }
   ];
 
-  var GROUP_LABELS = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', performance: 'Performance', groove: 'Groove' };
+  var GROUP_LABELS = { process: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', playstyle: 'Playstyle' };
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function clampInt(v, lo, hi) {

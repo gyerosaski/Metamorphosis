@@ -60,54 +60,55 @@
     width: 761, height: 168,
     lcd: [8, 8, 228, 152],
     dials: {
-      octaves: [248, 8, 50, 47], startnotes: [313, 8, 50, 47], targetnotes: [378, 8, 50, 47],
-      evolvebars: [443, 8, 50, 47], driftbars: [508, 8, 50, 47], driftsteps: [579, 8, 48, 47],
-      velocity: [642, 8, 48, 47], accent: [705, 8, 48, 47],
+      octaves: [248, 8, 55, 47], startnotes: [323, 8, 55, 47], targetnotes: [398, 8, 55, 47],
+      evolvebars: [473, 8, 55, 47], driftbars: [548, 8, 55, 47], driftsteps: [623, 8, 55, 47],
+      velocity: [698, 8, 55, 47],
       aoffset: [579, 60, 48, 47], agate: [642, 60, 48, 47], aoct: [705, 60, 48, 47],
       boffset: [579, 112, 48, 47], bgate: [642, 112, 48, 47], boct: [705, 112, 48, 47],
-      grooveamount: [248, 94, 55, 58], groovequantize: [398, 94, 55, 58],
-      groovevelocity: [548, 94, 55, 58], grooverandom: [698, 94, 55, 58]
+      accent: [697, 94, 56, 58],
+      grooveamount: [248, 94, 56, 58], groovequantize: [360, 94, 56, 58],
+      groovevelocity: [472, 94, 56, 58], grooverandom: [584, 94, 56, 58]
     },
     menus: {
       arate: [310, 77, 52, 20], ashape: [500, 77, 64, 20],
       brate: [310, 129, 52, 20], bshape: [500, 129, 64, 20],
-      groove: [248, 30, 340, 22]
+      groove: [248, 30, 284, 22]
     },
     tabs: {
       aratemode: [377, 77, 108, 20], bratemode: [377, 129, 108, 20],
-      groovebase: [603, 30, 150, 22]
+      groovebase: [547, 30, 135, 22]
     },
     toggles: {
-      aon: [273, 76, 22, 22], bon: [273, 128, 22, 22], hold: [180, 14, 48, 18]
+      aon: [273, 76, 22, 22], bon: [273, 128, 22, 22], hold: [697, 30, 56, 22]
     },
-    viewTabs: { pattern: [16, 14, 52, 18], ladder: [72, 14, 50, 18], groove: [126, 14, 50, 18] },
+    viewTabs: { pattern: [16, 14, 58, 18], ladder: [80, 14, 54, 18], playstyle: [140, 14, 72, 18] },
     captions: [
       [248, 79, 10, 16], [310, 61, 52, 14], [377, 61, 108, 14], [500, 61, 64, 14],
       [248, 131, 10, 16], [310, 113, 52, 14], [377, 113, 108, 14], [500, 113, 64, 14]
     ],
-    grooveCaptions: [[248, 12, 340, 15], [603, 12, 150, 14]],
-    separators: { h: [[248, 58, 505, 2], [248, 110, 505, 2], [248, 162, 505, 2]], groove: [248, 70, 505, 1], v: [634, 8, 2, 47] },
+    playstyleCaptions: [[248, 12, 284, 15], [547, 12, 135, 14]],
+    separators: { h: [[248, 58, 505, 2], [248, 110, 505, 2], [248, 162, 505, 2]], playstyle: [248, 70, 505, 1], v: [687, 8, 2, 47] },
     bars: { a: { full: [243, 61, 1, 45], half: [[242, 61, 1, 45], [244, 61, 1, 45]] }, b: { full: [243, 113, 1, 45], half: [[242, 113, 1, 45], [244, 113, 1, 45]] } }
   };
 
   var VIEWS = [
     {
-      id: 'lcd', num: 1, title: 'Well LCD', short: 'Pattern / Ladder / Groove',
+      id: 'lcd', num: 1, title: 'Well LCD', short: 'Pattern / Ladder / Playstyle',
       region: [8, 8, 228, 152], zoomable: true,
-      info: 'Panel urządzenia: przebieg nut w czasie, drabina akordu albo wykres groove\'u.',
-      lead: 'Trzy widoki tego samego panelu: Pattern pokazuje historię i podgląd przebiegu, Ladder — stopnie akordu i ostatnio zagrane nuty A/B, a Groove — odchyłki czasowe wybranego szablonu. Domyślnie otwarty jest Pattern.',
-      body: 'Pattern rysuje okno 1 taktu: w trakcie gry lewa połowa to historia zagranych nut z ostatniego pół taktu, a prawa — podgląd nadchodzącego pół taktu. Po zatrzymaniu widać podgląd pierwszego taktu. Ladder buduje wizualną drabinę z trzymanego akordu (akord × Octaves). Jasne kafle to aktywne stopnie, ciemne — nieaktywne; żółty znacznik pod kaflem należy do głosu A, cyjanowy nad kaflem do B. Groove pokazuje neutralny wykres odchyłek czasowych szablonu w jego pętli (w górę — nuta później, w dół — wcześniej) i przełącza prawą stronę panelu na kontrolki groove\'u. W stopce zobaczysz Idle albo Run · BPM oraz licznik intro k/pre lub bar c/L.',
+      info: 'Panel urządzenia: przebieg nut w czasie, drabina akordu albo widok Playstyle z wykresem groove\'u.',
+      lead: 'Trzy widoki tego samego panelu: Pattern pokazuje historię i podgląd przebiegu, Ladder — stopnie akordu i ostatnio zagrane nuty A/B, a Playstyle — odchyłki czasowe wybranego szablonu. Domyślnie otwarty jest Pattern.',
+      body: 'Pattern rysuje okno 1 taktu: w trakcie gry lewa połowa to historia zagranych nut z ostatniego pół taktu, a prawa — podgląd nadchodzącego pół taktu. Po zatrzymaniu widać podgląd pierwszego taktu. Ladder buduje wizualną drabinę z trzymanego akordu (akord × Octaves). Jasne kafle to aktywne stopnie, ciemne — nieaktywne; żółty znacznik pod kaflem należy do głosu A, cyjanowy nad kaflem do B. Playstyle pokazuje neutralny wykres odchyłek czasowych szablonu w jego pętli (w górę — nuta później, w dół — wcześniej) i przełącza prawą stronę panelu na kontrolki Hold, Accent oraz groove\'u. W stopce zobaczysz Idle albo Run · BPM oraz licznik intro k/pre lub bar c/L.',
       tips: [
-        'Kliknij zakładkę Pattern, Ladder albo Groove również w powiększeniu LCD.',
+        'Kliknij zakładkę Pattern, Ladder albo Playstyle również w powiększeniu LCD.',
         'W trybie podglądu (po zatrzymaniu) LCD pokazuje symulowany akord z pozycji playheada; w Live akord jest trzymany tylko wtedy, gdy gra klip.',
         'Block rysuje kilka nut w tej samej kolumnie — to jeden krok, nie kilka kolejnych.',
-        'Hold w nagłówku LCD podtrzymuje akord po puszczeniu klawiszy; wyłączenie Hold zatrzymuje zapamiętany przebieg.'
+        'Hold na stronie Playstyle podtrzymuje akord po puszczeniu klawiszy; wyłączenie Hold zatrzymuje zapamiętany przebieg.'
       ],
-      controls: ['hold']
+      controls: []
     },
     {
       id: 'process', num: 2, title: 'Process', short: 'Start → Target',
-      region: [248, 8, 245, 47], zoomable: true,
+      region: [248, 8, 280, 47], zoomable: true,
       info: 'Proces addytywny: liczba aktywnych stopni zmienia się od Start do Target.',
       lead: 'Sterowanie tym, ile stopni drabiny jest aktywnych i jak szybko zmienia się ich liczba.',
       body: 'Octaves decyduje, ile oktaw akordu wchodzi do drabiny. Start i Target wyznaczają początek i koniec procesu, a Evolve mówi, co ile taktów liczba aktywnych stopni zmienia się o jeden. Gdy Start < Target, nuty są dodawane; gdy Start > Target — odejmowane. Aktywna jest zawsze pierwsza A stopni drabiny.',
@@ -121,7 +122,7 @@
     },
     {
       id: 'drift', num: 3, title: 'Dryf fazy', short: 'Drift Bars / Steps',
-      region: [508, 8, 119, 47], zoomable: true,
+      region: [548, 8, 130, 47], zoomable: true,
       info: 'Przesuwanie głosu B względem A co Drift Bars taktów.',
       lead: 'Głos B może powoli odjeżdżać od A: co określoną liczbę taktów jego wzorzec przesuwa się o Drift Steps kroków.',
       body: 'Dryf zmienia tylko offset głosu B. Gdy Drift Bars = 0, dryf jest wyłączony. Przy wartości 1 i Drift Steps 1 głos B przesuwa się o jeden krok po każdym takcie. Efektywny offset głosu B to B Offset + floor(bar / Drift Bars) × Drift Steps.',
@@ -134,16 +135,16 @@
       controls: ['driftbars', 'driftsteps']
     },
     {
-      id: 'output', num: 4, title: 'Output', short: 'Velocity / Accent',
-      region: [642, 8, 111, 47], zoomable: true,
-      info: 'Głośność nut: bazowe Velocity i Accent na pierwszym stopniu drabiny.',
-      lead: 'Velocity ustala bazową siłę nut, a Accent dodaje wartość, gdy grany jest stopień 0 drabiny.',
-      body: 'Każda nuta dostaje velocity równe Velocity, a jeśli jej indeks w drabinie wynosi 0, dochodzi do tego Accent (maksymalnie 127). W Block akcentowany jest tylko stopień 0; pozostałe nuty bloku grają z bazowym velocity.',
+      id: 'output', num: 4, title: 'Output', short: 'Velocity',
+      region: [698, 8, 55, 47], zoomable: true,
+      info: 'Głośność nut: bazowe Velocity.',
+      lead: 'Velocity ustala bazową siłę nut. Accent na stronie Playstyle dodaje wartość, gdy grany jest stopień 0 drabiny.',
+      body: 'Każda nuta dostaje velocity równe Velocity. Akcentowanie pierwszego stopnia drabiny ustawisz kontrolką Accent na stronie Playstyle; w Block akcentowany jest tylko stopień 0, a pozostałe nuty bloku grają z bazowym velocity.',
       tips: [
-        'Accent = 0 wyłącza akcentowanie.',
+        'Accent = 0 (strona Playstyle) wyłącza akcentowanie.',
         'W dolnym piano rollu jaśniejszy początek nuty oznacza akcent, a większa jasność — wyższe velocity.'
       ],
-      controls: ['velocity', 'accent']
+      controls: ['velocity']
     },
     {
       id: 'voiceA', num: 5, title: 'Voice A', short: 'głos kotwicy',
@@ -198,19 +199,20 @@
       controls: []
     },
     {
-      id: 'groove', num: 9, title: 'Groove', short: 'szablon · Amount · Base', zoomable: true,
+      id: 'playstyle', num: 9, title: 'Playstyle', short: 'Hold · Accent · groove', zoomable: true,
       region: [248, 8, 505, 152],
-      info: 'Groove: szablon rytmiczny, siła, kwantyzacja, velocity, humanizacja i siatka.',
-      lead: 'Strona Groove (zakładka Groove w LCD) pozwala nałożyć na oba głosy rytmiczne czucie z biblioteki Grooves From Mars: 36 szablon?w z 11 maszyn, od prostych swingów po nieregularne pattern feels i profile velocity CR-78.',
-      body: 'Groove wybiera szablon (Off wyłącza efekt). Amount skaluje odchyłki czasowe, random i velocity (0–200%). Quantize ściąga nuty do najbliższego slotu siatki Base przed groove\'em. Velocity wzmacnia lub odwraca profil velocity szablonu (−100…+100%), a Random dodaje deterministyczną humanizację do połowy kroku Base. Base = Auto używa naturalnej siatki szablonu; ręcznie można wymusić 1/4, 1/8, 1/16 lub 1/32. Groove działa globalnie na A i B, a pętla szablonu jest wliczana w cykl licznika bar c/L.',
+      info: 'Playstyle: Hold, Accent oraz groove — szablon rytmiczny, siła, kwantyzacja, velocity, humanizacja i siatka.',
+      lead: 'Strona Playstyle (zakładka Playstyle w LCD) zbiera kontrolki charakteru gry: Hold podtrzymuje akord, Accent podbija pierwszy stopień drabiny, a Groove nakłada na oba głosy rytmiczne czucie z biblioteki Grooves From Mars — 36 szablonów z 11 maszyn.',
+      body: 'Hold (Off/On) podtrzymuje zagrany akord po puszczeniu klawiszy. Accent (0–40) dodaje wartość do velocity, gdy grany jest pierwszy stopień drabiny; 0 wyłącza akcentowanie. Groove wybiera szablon (Off wyłącza efekt), Amount skaluje odchyłki czasowe, random i velocity (0–200%), Quantize ściąga nuty do najbliższego slotu siatki Base przed groove\'em, Velocity wzmacnia lub odwraca profil velocity szablonu (−100…+100%), a Random dodaje deterministyczną humanizację do połowy kroku Base. Base = Auto używa naturalnej siatki szablonu; ręcznie można wymusić 1/4, 1/8, 1/16 lub 1/32. Groove działa globalnie na A i B, a pętla szablonu jest wliczana w cykl licznika bar c/L.',
       formula: 'onset = onset + Quantize·(anchor − onset) + Amount·offset(anchor) + Random\nanchor = najbliższy slot siatki Base; offset liczony z pętli szablonu (16 beatów)',
       tips: [
         'Przy Amount 0% szablon nie przesuwa nut; Quantize nadal działa, jeśli jest większy od zera.',
         'Swing 16-stkowy nie zmienia nut na siatce 1/8 — wybierz nuty 1/16 albo ustaw Base na 1/16.',
         'Szablony CR-78 16 Vel mają profil velocity; ustaw Velocity powyżej 0%, aby go usłyszeć.',
+        'Accent działa tylko na pierwszym stopniu drabiny; w Block pozostałe nuty bloku grają bez niego.',
         'Random jest deterministyczny: podgląd w Pattern i dźwięk zgadzają się, a każdy cykl ma inne drobne odchylenia.'
       ],
-      controls: ['groove', 'grooveamount', 'groovequantize', 'groovevelocity', 'grooverandom', 'groovebase']
+      controls: ['hold', 'accent', 'groove', 'grooveamount', 'groovequantize', 'groovevelocity', 'grooverandom', 'groovebase']
     }
   ];
 

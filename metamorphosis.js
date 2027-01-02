@@ -88,24 +88,26 @@ var traceA = [], traceB = [];
 var previewA = [], previewB = [];
 var previewDirty = true, previewRunning = -1, previewBar = -1;
 
-// Widok panelu (Pattern/Ladder = kontrolki arpeggio, Groove = kontrolki groove'u).
-// Heroowny widok jest tylko UI: nie jest parametrem Live; wylacznosc zakladek
-// pilnuje patcher, a silnik wysyla script hide/show na outlet 2 -> thispatcher.
+// Widok panelu (Pattern/Ladder = kontrolki arpeggio, Playstyle = Hold, Accent
+// i kontrolki groove'u). Widok jest tylko UI: nie jest parametrem Live;
+// wylacznosc zakladek pilnuje patcher, a silnik wysyla script hide/show na
+// outlet 2 -> thispatcher.
 var currentView = "pattern";
 var ARP_UI_NAMES = [
   "param_octaves", "param_startnotes", "param_targetnotes", "param_evolvebars",
   "param_driftbars", "param_driftsteps",
   "param_aon", "param_arate", "param_aratemode", "param_ashape", "param_aoffset", "param_agate", "param_aoct",
   "param_bon", "param_brate", "param_bratemode", "param_bshape", "param_boffset", "param_bgate", "param_boct",
-  "param_velocity", "param_accent",
+  "param_velocity",
   "cap_a_on", "cap_a_rate", "cap_a_mode", "cap_a_shape",
   "cap_b_on", "cap_b_rate", "cap_b_mode", "cap_b_shape",
   "sep_process_voice_a", "sep_voice_a_b", "sep_below_voice_b", "sep_process_output",
   "bar_voice_a", "bar_voice_b"
 ];
-var GROOVE_UI_NAMES = [
+var PLAYSTYLE_UI_NAMES = [
+  "param_hold", "param_accent",
   "param_groove", "param_grooveamount", "param_groovequantize", "param_groovevelocity",
-  "param_grooverandom", "param_groovebase", "cap_groove", "cap_groove_base", "sep_groove_mid"
+  "param_grooverandom", "param_groovebase", "cap_groove", "cap_groove_base", "sep_playstyle_mid"
 ];
 
 // Ustawia widocznosc boxa w patcherze. W Max/Live uzywamy bezposrednio
@@ -126,18 +128,18 @@ function setBoxVisible(name, visible) {
 }
 
 function applyViewVisibility() {
-  var showGroove = (currentView === "groove");
+  var showPlaystyle = (currentView === "playstyle");
   var i;
-  for (i = 0; i < ARP_UI_NAMES.length; i++) setBoxVisible(ARP_UI_NAMES[i], !showGroove);
-  for (i = 0; i < GROOVE_UI_NAMES.length; i++) setBoxVisible(GROOVE_UI_NAMES[i], showGroove);
+  for (i = 0; i < ARP_UI_NAMES.length; i++) setBoxVisible(ARP_UI_NAMES[i], !showPlaystyle);
+  for (i = 0; i < PLAYSTYLE_UI_NAMES.length; i++) setBoxVisible(PLAYSTYLE_UI_NAMES[i], showPlaystyle);
 }
-function setView(v) { currentView = (v === "groove") ? "groove" : ((v === "ladder") ? "ladder" : "pattern"); applyViewVisibility(); }
+function setView(v) { currentView = (v === "playstyle") ? "playstyle" : ((v === "ladder") ? "ladder" : "pattern"); applyViewVisibility(); }
 function viewpattern() { setView("pattern"); }
 function viewladder() { setView("ladder"); }
-function viewgroove() { setView("groove"); }
+function viewplaystyle() { setView("playstyle"); }
 function msg_viewpattern() { setView("pattern"); }
 function msg_viewladder() { setView("ladder"); }
-function msg_viewgroove() { setView("groove"); }
+function msg_viewplaystyle() { setView("playstyle"); }
 
 var midiStatus = 0;
 var midiData = [];

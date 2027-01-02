@@ -1,4 +1,4 @@
-// Metamorphosis — read-only v8ui hero (Pattern / Ladder / Groove views, Pattern by default).
+// Metamorphosis — read-only v8ui hero (Pattern / Ladder / Playstyle views, Pattern by default).
 // Draws only the LCD well. Every colour is read from the active Live theme in paint()
 // (max.getcolor("live_...")); fixed values below are fallbacks used outside Live.
 // Colors (all read via max.getcolor in paint()):
@@ -6,7 +6,7 @@
 //   Voice B = live_lcd_control_fg_alt (cyan)
 //   LCD chrome/status (footer Run dot, bar counter) = live_lcd_title (neutral grey),
 //   so the chrome grey never collides with Voice A yellow.
-// Inputs: "state <json>" from the engine, "viewladder"/"viewpattern"/"viewgroove"
+// Inputs: "state <json>" from the engine, "viewladder"/"viewpattern"/"viewplaystyle"
 // from the flat view buttons, and a bang from live.colors on theme changes.
 autowatch = 0;
 inlets = 1;
@@ -20,14 +20,14 @@ var HERO_W = 228;
 var HERO_H = 152;
 
 // Active view tab outline: 1 px frame drawn just outside the native live.text
-// rects (device Pattern [16,14,52,18] / Ladder [72,14,50,18] / Groove [126,14,50,18]
-// -> local [8,6,52,18] / [64,6,50,18] / [118,6,50,18]).
+// rects (device Pattern [16,14,58,18] / Ladder [80,14,54,18] / Playstyle [140,14,72,18]
+// -> local [8,6,58,18] / [72,6,54,18] / [132,6,72,18]).
 // Buttons are painted above the hero, so the frame sits outside their opaque
 // background and is redrawn for S.view on every paint.
 var VIEW_TABS = {
-  pattern: { x: 8.0, y: 6.0, w: 52.0, h: 18.0 },
-  ladder: { x: 64.0, y: 6.0, w: 50.0, h: 18.0 },
-  groove: { x: 118.0, y: 6.0, w: 50.0, h: 18.0 }
+  pattern: { x: 8.0, y: 6.0, w: 58.0, h: 18.0 },
+  ladder: { x: 72.0, y: 6.0, w: 54.0, h: 18.0 },
+  playstyle: { x: 132.0, y: 6.0, w: 72.0, h: 18.0 }
 };
 // Shared empty-state baseline: identical in Pattern and Ladder so the placeholder
 // never jumps vertically when switching views.
@@ -415,7 +415,7 @@ function drawPatternBody() {
   if (running) drawPatternPlayhead(beatNow, xStart, xEnd, xOf, T, B);
 }
 
-// ------------------------------------------------------------------ Groove view
+// ------------------------------------------------------------------ Playstyle view (groove graph)
 // Neutral timing-deviation graph of the selected template over its loop: each
 // native slot is a vertical stem from the zero line (later = up, earlier = down),
 // scaled automatically to the template's largest displacement at the current
@@ -508,7 +508,7 @@ function paint() {
   drawWell();
   drawHeader();
   if (S.view === "pattern") drawPatternBody();
-  else if (S.view === "groove") drawGrooveBody();
+  else if (S.view === "playstyle") drawGrooveBody();
   else drawLadderBody();
   drawFooter();
 }
@@ -528,15 +528,15 @@ function state(s) { handleState(s); }
 function msg_state(s) { handleState(s); }
 
 function setView(v) {
-  S.view = (v === "pattern") ? "pattern" : ((v === "groove") ? "groove" : "ladder");
+  S.view = (v === "pattern") ? "pattern" : ((v === "playstyle") ? "playstyle" : "ladder");
   mgraphics.redraw();
 }
 function viewladder() { setView("ladder"); }
 function viewpattern() { setView("pattern"); }
-function viewgroove() { setView("groove"); }
+function viewplaystyle() { setView("playstyle"); }
 function msg_viewladder() { setView("ladder"); }
 function msg_viewpattern() { setView("pattern"); }
-function msg_viewgroove() { setView("groove"); }
+function msg_viewplaystyle() { setView("playstyle"); }
 
 function bang() { mgraphics.redraw(); }
 function loadbang() { mgraphics.redraw(); }

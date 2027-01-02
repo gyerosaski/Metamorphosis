@@ -421,7 +421,7 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   assert.deepStrictEqual(P.LCD_COLORS.bg, [15, 15, 15]);
   assert.deepStrictEqual(P.LCD_COLORS.frame, [64, 64, 64]);
   assert.deepStrictEqual(P.LCD_COLORS.title, [216, 216, 216]);
-  // 23 parametry: każdy ma geometrię w panelu i w content.js, w tym samym miejscu.
+  // 29 parametrów: każdy ma geometrię w panelu i w content.js, w tym samym miejscu.
   const allPanel = Object.assign({}, P.DIAL_DEFS, P.MENU_DEFS, P.TAB_DEFS, P.TOGGLE_DEFS);
   const allContent = Object.assign({}, C.device.dials, C.device.menus, C.device.tabs, C.device.toggles);
   assert.strictEqual(Object.keys(allPanel).length, 29);
@@ -431,32 +431,36 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   });
   // Separatory, paski i zakładki widoku: dokładne współrzędne renderu Live.
   assert.deepStrictEqual(P.GEOM.hSeparators, [[248, 58, 505, 2], [248, 110, 505, 2], [248, 162, 505, 2]]);
-  assert.deepStrictEqual(P.GEOM.vSeparator, [634, 8, 2, 47]);
-  assert.deepStrictEqual(P.GEOM.grooveSeparator, [248, 70, 505, 2]);
-  assert.deepStrictEqual(C.device.separators.groove, [248, 70, 505, 1]);
+  assert.deepStrictEqual(P.GEOM.vSeparator, [687, 8, 2, 47]);
+  assert.deepStrictEqual(P.GEOM.playstyleSeparator, [248, 70, 505, 2]);
+  assert.deepStrictEqual(C.device.separators.playstyle, [248, 70, 505, 1]);
   assert.deepStrictEqual(P.GEOM.hSeparators, C.device.separators.h);
   assert.deepStrictEqual(P.GEOM.vSeparator, C.device.separators.v);
   assert.deepStrictEqual(P.GEOM.bars.A.full, [243, 61, 1, 45]);
   assert.deepStrictEqual(P.GEOM.bars.B.full, [243, 113, 1, 45]);
-  assert.deepStrictEqual(C.device.viewTabs, { pattern: [16, 14, 52, 18], ladder: [72, 14, 50, 18], groove: [126, 14, 50, 18] });
-  assert.deepStrictEqual(Object.keys(P.VIEW_TABS), ['pattern', 'ladder', 'groove']);
-  assert.deepStrictEqual(P.VIEW_TABS.pattern, { x: 8, y: 6, w: 52, h: 18 });
-  assert.deepStrictEqual(P.VIEW_TABS.groove, { x: 118, y: 6, w: 50, h: 18 });
-  // Hold: 23. parametr, przycisk tekstowy w stylu displayu Arpeggiatora (bez podpisu).
-  assert.deepStrictEqual(P.TOGGLE_DEFS.hold.rect, [180, 14, 48, 18]);
-  assert.deepStrictEqual(C.device.toggles.hold, [180, 14, 48, 18]);
-  assert.strictEqual(P.TOGGLE_DEFS.hold.header, true);
+  assert.deepStrictEqual(C.device.viewTabs, { pattern: [16, 14, 58, 18], ladder: [80, 14, 54, 18], playstyle: [140, 14, 72, 18] });
+  assert.deepStrictEqual(Object.keys(P.VIEW_TABS), ['pattern', 'ladder', 'playstyle']);
+  assert.deepStrictEqual(P.VIEW_TABS.pattern, { x: 8, y: 6, w: 58, h: 18 });
+  assert.deepStrictEqual(P.VIEW_TABS.playstyle, { x: 132, y: 6, w: 72, h: 18 });
+  // Hold: 23. parametr, przycisk displayowy na stronie Playstyle (bez podpisu).
+  assert.deepStrictEqual(P.TOGGLE_DEFS.hold.rect, [697, 30, 56, 22]);
+  assert.deepStrictEqual(C.device.toggles.hold, [697, 30, 56, 22]);
+  assert.strictEqual(P.TOGGLE_DEFS.hold.header, undefined);
+  assert.strictEqual(P.TOGGLE_DEFS.hold.page, 'playstyle');
   assert.strictEqual(P.TOGGLE_DEFS.hold.button, true);
   assert.strictEqual(P.TOGGLE_DEFS.hold.label, 'Hold');
-  assert(C.viewById.lcd.controls.includes('hold'), 'Hold należy do widoku LCD');
+  assert(!C.viewById.lcd.controls.includes('hold'), 'Hold nie należy już do widoku LCD');
+  assert(C.viewById.playstyle.controls.includes('hold'), 'Hold należy do widoku Playstyle');
+  assert(C.viewById.playstyle.controls.includes('accent'), 'Accent należy do widoku Playstyle');
+  assert(!C.viewById.output.controls.includes('accent'), 'Accent nie należy już do Output');
   assert.strictEqual(P.formatLiveValue('hold', 0), 'Off');
   assert.strictEqual(P.formatLiveValue('hold', 1), 'On');
   assert.strictEqual(P.CAPTION_DEFS.length, 8);
   assert(C.device.captions.length === 8);
-  assert.strictEqual(P.GROOVE_CAPTION_DEFS.length, 2);
-  assert(C.device.grooveCaptions.length === 2);
-  assert(P.CAPTION_DEFS.every(c => c.text !== 'Hold'), 'Hold ma etykietę w przycisku, nie w podpisie');
-  assert(!C.device.captions.some(r => r[0] === 154 && r[1] === 15), 'brak podpisu Hold w geometrii');
+  assert.strictEqual(P.PLAYSTYLE_CAPTION_DEFS.length, 2);
+  assert(C.device.playstyleCaptions.length === 2);
+  assert(P.PLAYSTYLE_CAPTION_DEFS.every(c => c.text !== 'Hold'), 'Hold ma etykietę w przycisku, nie w podpisie');
+  assert(P.CAPTION_DEFS.every(c => c.text !== 'Accent'), 'Accent ma natywną etykietę dialu');
   // Formaty wartości na natywnych kontrolkach (bez "Off", "+0 st", "90%").
   assert.strictEqual(P.formatLiveValue('driftbars', 0), '0');
   assert.strictEqual(P.formatLiveValue('driftbars', 4), '4');
@@ -481,7 +485,9 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   assert.strictEqual(P.formatLiveValue('aoffset', -8), '-8');
   assert.strictEqual(P.formatLiveValue('aoffset', 0), '0');
   assert.strictEqual(P.formatLiveValue('boffset', 8), '8');
-  // Groove page formats (29 params).
+  // Playstyle page formats and geometry (29 params).
+  assert(P.isPlaystyleKey('hold') && P.isPlaystyleKey('accent') && P.isPlaystyleKey('grooveamount'));
+  assert(!P.isPlaystyleKey('velocity') && !P.isPlaystyleKey('aon'));
   assert.strictEqual(P.formatLiveValue('groove', 0), 'Off');
   assert.strictEqual(P.formatLiveValue('groove', 36), M.GROOVE_OPTIONS[36]);
   assert.strictEqual(P.formatLiveValue('groovebase', 0), 'Auto');
@@ -489,9 +495,16 @@ test('panel.js: pikselowa geometria, paleta i formaty wartości jak w Live', () 
   assert.strictEqual(P.formatLiveValue('grooveamount', 100), '100 %');
   assert.strictEqual(P.formatLiveValue('groovevelocity', -50), '-50 %');
   assert(P.DIAL_DEFS.groovevelocity.bipolar === true);
-  assert.deepStrictEqual(P.DIAL_DEFS.grooveamount.rect, [248, 94, 55, 58]);
-  assert.deepStrictEqual(P.MENU_DEFS.groove.rect, [248, 30, 340, 22]);
-  assert.deepStrictEqual(P.TAB_DEFS.groovebase.rect, [603, 30, 150, 22]);
+  // Pattern/Ladder top row: 7 equal dials, Accent moved out.
+  assert.deepStrictEqual(P.DIAL_DEFS.octaves.rect, [248, 8, 55, 47]);
+  assert.deepStrictEqual(P.DIAL_DEFS.driftsteps.rect, [623, 8, 55, 47]);
+  assert.deepStrictEqual(P.DIAL_DEFS.velocity.rect, [698, 8, 55, 47]);
+  assert.deepStrictEqual(P.DIAL_DEFS.accent.rect, [697, 94, 56, 58]);
+  assert.deepStrictEqual(P.DIAL_DEFS.grooveamount.rect, [248, 94, 56, 58]);
+  assert.deepStrictEqual(P.DIAL_DEFS.grooverandom.rect, [584, 94, 56, 58]);
+  assert.deepStrictEqual(P.MENU_DEFS.groove.rect, [248, 30, 284, 22]);
+  assert.deepStrictEqual(P.TAB_DEFS.groovebase.rect, [547, 30, 135, 22]);
+  assert.deepStrictEqual(P.TOGGLE_DEFS.hold.rect, P.DIAL_DEFS.accent.rect.slice(0, 1).concat([30, 56, 22]));
 });
 
 test('panel.js: LCD Pattern rysuje okno 1 taktu, Ladder puste komunikaty', () => {
@@ -563,7 +576,7 @@ test('groove w timeline: render, previewHeld i Runner dają te same przesunięte
   assert.notStrictEqual(r1.events[0].velocity, r2.events[0].velocity, 'negative Velocity reverses imprint');
 });
 
-test('panel.js: LCD Groove rysuje placeholder albo wykres, trzy zakładki i strona Groove', () => {
+test('panel.js: LCD Playstyle rysuje placeholder albo wykres, trzy zakładki i stronę Playstyle', () => {
   function recCtx() {
     const lines = [], texts = [], arcs = [];
     let cur = null;
@@ -583,23 +596,32 @@ test('panel.js: LCD Groove rysuje placeholder albo wykres, trzy zakładki i stro
     return { ctx, lines, texts, arcs };
   }
   const welcome = recCtx();
-  P.drawLCD(welcome.ctx, { view: 'groove', groove: null });
-  assert(welcome.texts.some(t => t.s === 'Pattern') && welcome.texts.some(t => t.s === 'Ladder') && welcome.texts.some(t => t.s === 'Groove'));
+  P.drawLCD(welcome.ctx, { view: 'playstyle', groove: null });
+  assert(welcome.texts.some(t => t.s === 'Pattern') && welcome.texts.some(t => t.s === 'Ladder') && welcome.texts.some(t => t.s === 'Playstyle'));
+  assert(!welcome.texts.some(t => t.s === 'Hold'), 'Hold nie jest już rysowany w nagłówku LCD');
   assert(welcome.texts.some(t => t.s === 'Groove off'), 'empty groove placeholder');
-  const params = Object.assign(M.cloneDefaults(), { groove: 6, grooveamount: 100 });
+  const params = Object.assign(M.cloneDefaults(), { groove: 6, grooveamount: 100, hold: 1, accent: 12 });
   const g = M.grooveDisplayState(params);
   const plot = recCtx();
-  P.drawLCD(plot.ctx, { view: 'groove', groove: g, running: 0 });
+  P.drawLCD(plot.ctx, { view: 'playstyle', groove: g, running: 0 });
   assert(!plot.texts.some(t => t.s === 'Groove off'), 'graph instead of placeholder');
   assert(plot.arcs.length >= g.offsets.length, 'at least one dot per groove slot');
   assert(plot.lines.length > 10, 'stems/grid drawn');
-  // panel.js: strona Groove rysuje sie bez wyjatku, a drawAll wybiera ja z lcdState.view
+  // panel.js: strona Playstyle rysuje Hold, Accent i groove; Pattern ich nie pokazuje.
   const pan = recCtx();
-  P.drawPanel(pan.ctx, params, 'groove');
-  assert(pan.texts.length === 0 || pan.texts.every(t => t.s !== 'Rate' || true));
+  P.drawPanel(pan.ctx, params, 'playstyle');
+  for (const label of ['Groove', 'Base', 'Hold', 'Amount', 'Quantize', 'Velocity', 'Random', 'Accent']) {
+    assert(pan.texts.some(t => t.s === label), 'Playstyle panel missing ' + label);
+  }
+  assert(!pan.texts.some(t => t.s === 'Rate' || t.s === 'Shape'), 'Playstyle panel must not draw arp controls');
+  const arp = recCtx();
+  P.drawPanel(arp.ctx, params, 'pattern');
+  assert(arp.texts.some(t => t.s === 'Rate') && arp.texts.some(t => t.s === 'Shape'));
+  assert(!arp.texts.some(t => t.s === 'Hold' || t.s === 'Accent'), 'Pattern panel must not draw Hold/Accent');
   const all = recCtx();
-  P.drawAll(all.ctx, params, { view: 'groove', groove: g, hold: 0 });
+  P.drawAll(all.ctx, params, { view: 'playstyle', groove: g, hold: 1 });
   assert(all.texts.some(t => t.s === 'Groove') && all.texts.some(t => t.s === 'Base'));
+  assert(all.texts.some(t => t.s === 'Hold') && all.texts.some(t => t.s === 'Accent'));
   assert(all.texts.some(t => t.s === 'Amount') && all.texts.some(t => t.s === 'Random'));
 });
 

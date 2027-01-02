@@ -1,7 +1,7 @@
 /*
  * Metamorphosis — specyfika panelu 761 × 168 i LCD 228 × 152 na wspólnym pakiecie Live UI
  * (docs/vendor/live-ui). Tu zostają tylko definicje parametrów, layout, formaty wartości
- * oraz widoki LCD Pattern/Ladder; rysowanie natywnych kontrolek i LCD pochodzi z Live UI.
+ * oraz widoki LCD Pattern/Ladder/Playstyle; rysowanie natywnych kontrolek i LCD pochodzi z Live UI.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -73,24 +73,24 @@
 
   // ------------------------------------------------------------------ geometria (lustro build_device.py + pomiary)
   var DIAL_DEFS = {
-    octaves:     { rect: [248, 8, 50, 47], label: 'Octaves',     accent: 'N', min: 1, max: 3 },
-    startnotes:  { rect: [313, 8, 50, 47], label: 'Start',       accent: 'N', min: 1, max: 12 },
-    targetnotes: { rect: [378, 8, 50, 47], label: 'Target',      accent: 'N', min: 1, max: 12 },
-    evolvebars:  { rect: [443, 8, 50, 47], label: 'Evolve',      accent: 'N', min: 1, max: 16 },
-    driftbars:   { rect: [508, 8, 50, 47], label: 'Drift Bars',  accent: 'N', min: 0, max: 16 },
-    driftsteps:  { rect: [579, 8, 48, 47], label: 'Drift Steps', accent: 'N', min: 1, max: 8 },
-    velocity:    { rect: [642, 8, 48, 47], label: 'Velocity',    accent: 'N', min: 1, max: 127 },
-    accent:      { rect: [705, 8, 48, 47], label: 'Accent',      accent: 'N', min: 0, max: 40 },
+    octaves:     { rect: [248, 8, 55, 47], label: 'Octaves',     accent: 'N', min: 1, max: 3 },
+    startnotes:  { rect: [323, 8, 55, 47], label: 'Start',       accent: 'N', min: 1, max: 12 },
+    targetnotes: { rect: [398, 8, 55, 47], label: 'Target',      accent: 'N', min: 1, max: 12 },
+    evolvebars:  { rect: [473, 8, 55, 47], label: 'Evolve',      accent: 'N', min: 1, max: 16 },
+    driftbars:   { rect: [548, 8, 55, 47], label: 'Drift Bars',  accent: 'N', min: 0, max: 16 },
+    driftsteps:  { rect: [623, 8, 55, 47], label: 'Drift Steps', accent: 'N', min: 1, max: 8 },
+    velocity:    { rect: [698, 8, 55, 47], label: 'Velocity',    accent: 'N', min: 1, max: 127 },
     aoffset:     { rect: [579, 60, 48, 47], label: 'Offset', accent: 'A', min: -8, max: 8, bipolar: true },
     agate:       { rect: [642, 60, 48, 47], label: 'Gate',   accent: 'A', min: 5, max: 200 },
     aoct:        { rect: [705, 60, 48, 47], label: 'Octave', accent: 'A', min: -2, max: 2, bipolar: true },
     boffset:     { rect: [579, 112, 48, 47], label: 'Offset', accent: 'B', min: -8, max: 8, bipolar: true },
     bgate:       { rect: [642, 112, 48, 47], label: 'Gate',   accent: 'B', min: 5, max: 200 },
     boct:        { rect: [705, 112, 48, 47], label: 'Octave', accent: 'B', min: -2, max: 2, bipolar: true },
-    grooveamount:   { rect: [248, 94, 55, 58], label: 'Amount',   accent: 'N', min: 0, max: 200 },
-    groovequantize: { rect: [398, 94, 55, 58], label: 'Quantize', accent: 'N', min: 0, max: 100 },
-    groovevelocity: { rect: [548, 94, 55, 58], label: 'Velocity', accent: 'N', min: -100, max: 100, bipolar: true },
-    grooverandom:   { rect: [698, 94, 55, 58], label: 'Random',   accent: 'N', min: 0, max: 100 }
+    accent:         { rect: [697, 94, 56, 58], label: 'Accent',   accent: 'N', min: 0, max: 40 },
+    grooveamount:   { rect: [248, 94, 56, 58], label: 'Amount',   accent: 'N', min: 0, max: 200 },
+    groovequantize: { rect: [360, 94, 56, 58], label: 'Quantize', accent: 'N', min: 0, max: 100 },
+    groovevelocity: { rect: [472, 94, 56, 58], label: 'Velocity', accent: 'N', min: -100, max: 100, bipolar: true },
+    grooverandom:   { rect: [584, 94, 56, 58], label: 'Random',   accent: 'N', min: 0, max: 100 }
   };
 
   var MENU_DEFS = {
@@ -98,20 +98,20 @@
     ashape: { rect: [500, 77, 64, 20], accent: 'A', options: SHAPE_OPTIONS },
     brate:  { rect: [310, 129, 52, 20], accent: 'B', options: RATE_OPTIONS },
     bshape: { rect: [500, 129, 64, 20], accent: 'B', options: SHAPE_OPTIONS },
-    groove: { rect: [248, 30, 340, 22], accent: 'N', options: GROOVE_OPTIONS }
+    groove: { rect: [248, 30, 284, 22], accent: 'N', options: GROOVE_OPTIONS }
   };
 
   var TAB_DEFS = {
     aratemode: { rect: [377, 77, 108, 20], accent: 'A', options: RATE_MODE_OPTIONS },
     bratemode: { rect: [377, 129, 108, 20], accent: 'B', options: RATE_MODE_OPTIONS },
-    groovebase: { rect: [603, 30, 150, 22], accent: 'N', options: GROOVE_BASE_OPTIONS }
+    groovebase: { rect: [547, 30, 135, 22], accent: 'N', options: GROOVE_BASE_OPTIONS }
   };
 
   var TOGGLE_DEFS = {
     aon: { rect: [273, 76, 22, 22], accent: 'A', label: 'A On' },
     bon: { rect: [273, 128, 22, 22], accent: 'B', label: 'B On' },
-    // Hold: display-style text button (not a square toggle), neutral grey states.
-    hold: { rect: [180, 14, 48, 18], accent: 'N', label: 'Hold', header: true, button: true }
+    // Hold: display-style text button on Playstyle (not a square toggle), neutral grey states.
+    hold: { rect: [697, 30, 56, 22], accent: 'N', label: 'Hold', button: true, page: 'playstyle' }
   };
 
   // live.comment: tekst z 4 px marginesu, linia bazowa zmierzona.
@@ -126,10 +126,14 @@
     { text: 'Shape', rect: [500, 113, 64, 14], size: 9, weight: 400, pad: 4, baseline: 11 }
   ];
 
-  var GROOVE_CAPTION_DEFS = [
-    { text: 'Groove', rect: [248, 12, 340, 15], size: 9, weight: 400, pad: 4, baseline: 11 },
-    { text: 'Base', rect: [603, 12, 150, 14], size: 9, weight: 400, pad: 4, baseline: 11 }
+  var PLAYSTYLE_CAPTION_DEFS = [
+    { text: 'Groove', rect: [248, 12, 284, 15], size: 9, weight: 400, pad: 4, baseline: 11 },
+    { text: 'Base', rect: [547, 12, 135, 14], size: 9, weight: 400, pad: 4, baseline: 11 }
   ];
+
+  function isPlaystyleKey(key) {
+    return key === 'hold' || key === 'accent' || key.indexOf('groove') === 0;
+  }
 
   var GEOM = {
     width: W, height: H,
@@ -139,14 +143,14 @@
     tabs: TAB_DEFS,
     toggles: TOGGLE_DEFS,
     captions: CAPTION_DEFS,
-    grooveCaptions: GROOVE_CAPTION_DEFS,
+    playstyleCaptions: PLAYSTYLE_CAPTION_DEFS,
     hSeparators: [
       [248, 58, 505, 2],
       [248, 110, 505, 2],
       [248, 162, 505, 2]
     ],
-    grooveSeparator: [248, 70, 505, 2],
-    vSeparator: [634, 8, 2, 47],
+    playstyleSeparator: [248, 70, 505, 2],
+    vSeparator: [687, 8, 2, 47],
     bars: {
       A: { y: 61, h: 45, full: [243, 61, 1, 45], half: [[242, 61, 1, 45], [244, 61, 1, 45]], color: COLORS.accentA, halfColor: COLORS.barHalfA },
       B: { y: 113, h: 45, full: [243, 113, 1, 45], half: [[242, 113, 1, 45], [244, 113, 1, 45]], color: COLORS.accentB, halfColor: COLORS.barHalfB }
@@ -171,23 +175,26 @@
   }
 
   // Rysuje panel w zaleznosci od aktywnego widoku LCD: Pattern/Ladder = strona
-  // arpeggio, Groove = strona groove'u (te same 761x168, kontrolki naprzemienne).
+  // arpeggio, Playstyle = Hold, Accent i strona groove'u (te same 761x168,
+  // kontrolki naprzemienne).
   function drawPanel(ctx, params, view) {
     var p = params || {};
-    var grooveView = view === 'groove';
+    var playstyleView = view === 'playstyle';
     UI.fillRectColor(ctx, 0, 0, W, H, UI.rgb(COLORS.bg));
-    if (grooveView) {
-      UI.drawSeparator(ctx, GEOM.grooveSeparator);
-      drawCaptionDefs(ctx, GROOVE_CAPTION_DEFS);
-      for (var mk in MENU_DEFS) if (Object.prototype.hasOwnProperty.call(MENU_DEFS, mk) && mk.indexOf('groove') === 0) {
+    if (playstyleView) {
+      UI.drawSeparator(ctx, GEOM.playstyleSeparator);
+      drawCaptionDefs(ctx, PLAYSTYLE_CAPTION_DEFS);
+      for (var mk in MENU_DEFS) if (Object.prototype.hasOwnProperty.call(MENU_DEFS, mk) && isPlaystyleKey(mk)) {
         var md = MENU_DEFS[mk];
         UI.drawMenu(ctx, md.rect, { text: formatLiveValue(mk, p[mk]), accent: md.accent });
       }
-      for (var tk in TAB_DEFS) if (Object.prototype.hasOwnProperty.call(TAB_DEFS, tk) && tk.indexOf('groove') === 0) {
+      for (var tk in TAB_DEFS) if (Object.prototype.hasOwnProperty.call(TAB_DEFS, tk) && isPlaystyleKey(tk)) {
         var td = TAB_DEFS[tk];
         UI.drawTab(ctx, td.rect, { options: td.options, index: p[tk], accent: td.accent });
       }
-      for (var dk in DIAL_DEFS) if (Object.prototype.hasOwnProperty.call(DIAL_DEFS, dk) && dk.indexOf('groove') === 0) {
+      var hr = TOGGLE_DEFS.hold.rect;
+      drawHoldButton(ctx, hr, !!p.hold, UI.lcdPalette(LCD_COLORS));
+      for (var dk in DIAL_DEFS) if (Object.prototype.hasOwnProperty.call(DIAL_DEFS, dk) && isPlaystyleKey(dk)) {
         UI.drawDial(ctx, drawDialSpec(dk, DIAL_DEFS[dk]), p[dk]);
       }
       return;
@@ -198,28 +205,27 @@
     UI.drawVoiceBar(ctx, GEOM.bars.B);
     drawCaptionDefs(ctx, CAPTION_DEFS);
 
-    for (var dk2 in DIAL_DEFS) if (Object.prototype.hasOwnProperty.call(DIAL_DEFS, dk2) && dk2.indexOf('groove') !== 0) {
+    for (var dk2 in DIAL_DEFS) if (Object.prototype.hasOwnProperty.call(DIAL_DEFS, dk2) && !isPlaystyleKey(dk2)) {
       UI.drawDial(ctx, drawDialSpec(dk2, DIAL_DEFS[dk2]), p[dk2]);
     }
-    for (var mk2 in MENU_DEFS) if (Object.prototype.hasOwnProperty.call(MENU_DEFS, mk2) && mk2.indexOf('groove') !== 0) {
+    for (var mk2 in MENU_DEFS) if (Object.prototype.hasOwnProperty.call(MENU_DEFS, mk2) && !isPlaystyleKey(mk2)) {
       var md2 = MENU_DEFS[mk2];
       UI.drawMenu(ctx, md2.rect, { text: formatLiveValue(mk2, p[mk2]), accent: md2.accent });
     }
-    for (var tk2 in TAB_DEFS) if (Object.prototype.hasOwnProperty.call(TAB_DEFS, tk2) && tk2.indexOf('groove') !== 0) {
+    for (var tk2 in TAB_DEFS) if (Object.prototype.hasOwnProperty.call(TAB_DEFS, tk2) && !isPlaystyleKey(tk2)) {
       var td2 = TAB_DEFS[tk2];
       UI.drawTab(ctx, td2.rect, { options: td2.options, index: p[tk2], accent: td2.accent });
     }
-    for (var gk in TOGGLE_DEFS) if (Object.prototype.hasOwnProperty.call(TOGGLE_DEFS, gk)) {
-      if (TOGGLE_DEFS[gk].header) continue; // rysowany nad LCD (nagłówek wella)
+    for (var gk in TOGGLE_DEFS) if (Object.prototype.hasOwnProperty.call(TOGGLE_DEFS, gk) && !isPlaystyleKey(gk)) {
       UI.drawToggle(ctx, TOGGLE_DEFS[gk].rect, !!p[gk], TOGGLE_DEFS[gk].accent);
     }
   }
 
-  // ------------------------------------------------------------------ LCD (widoki Pattern / Ladder)
+  // ------------------------------------------------------------------ LCD (widoki Pattern / Ladder / Playstyle)
   var VIEW_TABS = {
-    pattern: { x: 8.0, y: 6.0, w: 52.0, h: 18.0 },
-    ladder: { x: 64.0, y: 6.0, w: 50.0, h: 18.0 },
-    groove: { x: 118.0, y: 6.0, w: 50.0, h: 18.0 }
+    pattern: { x: 8.0, y: 6.0, w: 58.0, h: 18.0 },
+    ladder: { x: 72.0, y: 6.0, w: 54.0, h: 18.0 },
+    playstyle: { x: 132.0, y: 6.0, w: 72.0, h: 18.0 }
   };
   var EMPTY_BASELINE = 84.0;
   var HEADER_RULE_Y = 30.5;
@@ -409,27 +415,29 @@
     var tab = VIEW_TABS[S.view] || VIEW_TABS.ladder;
     UI.drawTabFrame(ctx, tab, C, 1.5);
     UI.line(ctx, 10.0, HEADER_RULE_Y, LCD_W - 10.0, HEADER_RULE_Y, UI.rgb(C.edge), 1.0);
-    var active = S.view === 'pattern' ? 'pattern' : (S.view === 'groove' ? 'groove' : 'ladder');
+    var active = S.view === 'pattern' ? 'pattern' : (S.view === 'playstyle' ? 'playstyle' : 'ladder');
     UI.text(ctx, 'Pattern', VIEW_TABS.pattern.x + VIEW_TABS.pattern.w / 2, 18.4,
       UI.rgb(active === 'pattern' ? C.title : C.zombie), 9.3, 400, 'center');
     UI.text(ctx, 'Ladder', VIEW_TABS.ladder.x + VIEW_TABS.ladder.w / 2, 18.4,
       UI.rgb(active === 'ladder' ? C.title : C.zombie), 9.3, 400, 'center');
-    UI.text(ctx, 'Groove', VIEW_TABS.groove.x + VIEW_TABS.groove.w / 2, 18.4,
-      UI.rgb(active === 'groove' ? C.title : C.zombie), 9.3, 400, 'center');
+    UI.text(ctx, 'Playstyle', VIEW_TABS.playstyle.x + VIEW_TABS.playstyle.w / 2, 18.4,
+      UI.rgb(active === 'playstyle' ? C.title : C.zombie), 9.3, 400, 'center');
   }
 
-  // Przycisk Hold w stylu displayu stockowego Arpeggiatora: prostokąt, ramka,
-  // neutralne szarości (off: ciemny + szara ramka/etykieta; on: szare wypełnienie + ciemna etykieta).
+  // Przycisk Hold w stylu displayu stockowego Arpeggiatora (na stronie Playstyle):
+  // prostokąt, ramka, neutralne szarości (off: ciemny + szara ramka/etykieta;
+  // on: szare wypełnienie + ciemna etykieta).
   function drawHoldButton(ctx, rect, on, C) {
     var x = rect[0], y = rect[1], w = rect[2], h = rect[3];
+    var base = y + h / 2 + 3.4;
     if (on) {
       UI.fillRound(ctx, x, y, w, h, 2.0, UI.rgb(C.title));
       UI.strokeRound(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 2.0, UI.rgb(C.title), 1.0);
-      UI.text(ctx, 'Hold', x + w / 2, y + 12.4, UI.rgb(C.bg), 9.6, 500, 'center');
+      UI.text(ctx, 'Hold', x + w / 2, base, UI.rgb(C.bg), 9.6, 500, 'center');
     } else {
       UI.fillRound(ctx, x, y, w, h, 2.0, UI.rgb(C.bg));
       UI.strokeRound(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 2.0, UI.rgb(C.zombie), 1.0);
-      UI.text(ctx, 'Hold', x + w / 2, y + 12.4, UI.rgb(C.title), 9.6, 400, 'center');
+      UI.text(ctx, 'Hold', x + w / 2, base, UI.rgb(C.title), 9.6, 400, 'center');
     }
   }
 
@@ -440,18 +448,15 @@
     if (state && typeof state === 'object') {
       for (k in state) if (Object.prototype.hasOwnProperty.call(state, k)) S[k] = state[k];
     }
-    if (S.view !== 'pattern' && S.view !== 'ladder' && S.view !== 'groove') S.view = 'pattern';
+    if (S.view !== 'pattern' && S.view !== 'ladder' && S.view !== 'playstyle') S.view = 'pattern';
     var C = UI.lcdPalette(LCD_COLORS);
 
     UI.drawWell(ctx, LCD_W, LCD_H, C, 4, 1.0);
     drawLcdHeader(ctx, S, C);
     if (S.view === 'pattern') drawPatternBody(ctx, S, C);
-    else if (S.view === 'groove') drawGrooveBody(ctx, S, C);
+    else if (S.view === 'playstyle') drawGrooveBody(ctx, S, C);
     else drawLadderBody(ctx, S, C);
     drawLcdFooter(ctx, S, C);
-    // Hold rysowany nad wella jak natywny przycisk displayu (device [180,14] -> LCD [172,6]).
-    var hr = TOGGLE_DEFS.hold.rect;
-    drawHoldButton(ctx, [hr[0] - 8, hr[1] - 8, hr[2], hr[3]], !!S.hold, C);
   }
 
   // Rysuje całe urządzenie (panel + LCD) na jednym kontekście — pomocnicze dla testów.
@@ -474,7 +479,8 @@
     W: W, H: H, LCD_W: LCD_W, LCD_H: LCD_H,
     COLORS: COLORS, LCD_COLORS: LCD_COLORS,
     GEOM: GEOM, DIAL_DEFS: DIAL_DEFS, MENU_DEFS: MENU_DEFS, TAB_DEFS: TAB_DEFS, TOGGLE_DEFS: TOGGLE_DEFS,
-    CAPTION_DEFS: CAPTION_DEFS, GROOVE_CAPTION_DEFS: GROOVE_CAPTION_DEFS,
+    CAPTION_DEFS: CAPTION_DEFS, PLAYSTYLE_CAPTION_DEFS: PLAYSTYLE_CAPTION_DEFS,
+    isPlaystyleKey: isPlaystyleKey,
     GROOVE_OPTIONS: GROOVE_OPTIONS, GROOVE_BASE_OPTIONS: GROOVE_BASE_OPTIONS,
     VIEW_TABS: VIEW_TABS,
     PATTERN_BARS: PATTERN_BARS, PAT: PAT, LAD: LAD, GRV: GRV,

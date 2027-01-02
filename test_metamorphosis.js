@@ -1713,24 +1713,36 @@ test('groove tempo change keeps beat phase; active note-off still scales; cycle 
   eq(sb2.sequenceCycle(), { pre: 0, len: 16 }, '3/4: 16-beat loop -> 16 bars (LCM by beats)');
 });
 
-test('groove view: engine sends hide/show to thispatcher outlet 2; radio state tracked', () => {
+test('playstyle view: engine sends hide/show to thispatcher outlet 2; Hold, Accent and groove move together', () => {
   const { sb } = loadEngine();
   const sent = [];
   sb.outlet = function () { sent.push(Array.prototype.slice.call(arguments)); };
   sb.loadbang();
-  const grooveShows = sent.filter(m => m[0] === 2 && m[1] === 'script' && m[2] === 'hide' && m[3] === 'param_groove');
-  assert(grooveShows.length === 1, 'Pattern view hides groove controls at load');
+  const hiddenAtLoad = ['param_hold', 'param_accent', 'param_groove'];
+  for (const name of hiddenAtLoad) {
+    assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'hide' && m[3] === name),
+      'Pattern view hides ' + name + ' at load');
+  }
+  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'show' && m[3] === 'param_velocity'),
+    'Pattern view keeps velocity visible');
   sent.length = 0;
-  sb.viewgroove();
-  eq(sb.currentView, 'groove');
+  sb.viewplaystyle();
+  eq(sb.currentView, 'playstyle');
   assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'hide' && m[3] === 'param_octaves'));
-  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'show' && m[3] === 'param_groove'));
-  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'show' && m[3] === 'cap_groove'));
+  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'hide' && m[3] === 'param_velocity'));
+  for (const name of ['param_hold', 'param_accent', 'param_groove', 'cap_groove', 'sep_playstyle_mid']) {
+    assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'show' && m[3] === name),
+      'Playstyle view shows ' + name);
+  }
   sent.length = 0;
   sb.viewladder();
   eq(sb.currentView, 'ladder');
   assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'show' && m[3] === 'param_octaves'));
-  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'hide' && m[3] === 'param_groovebase'));
+  assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'show' && m[3] === 'param_velocity'));
+  for (const name of ['param_hold', 'param_accent', 'param_groovebase']) {
+    assert(sent.some(m => m[0] === 2 && m[1] === 'script' && m[2] === 'hide' && m[3] === name),
+      'Ladder view hides ' + name);
+  }
 });
 
 test('groove param setters clamp ranges and are automatable independently of Groove Off', () => {

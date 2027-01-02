@@ -26,10 +26,12 @@
   }
   function prefersReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function paramByKey(key) { for (var i = 0; i < M.PARAMS.length; i++) if (M.PARAMS[i].key === key) return M.PARAMS[i]; return null; }
-  var GROUP_LABEL = { process: 'Process', drift: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', performance: 'Hold', groove: 'Groove' };
+  var GROUP_LABEL = { process: 'Process', drift: 'Process', voiceA: 'Voice A', voiceB: 'Voice B', output: 'Output', playstyle: 'Playstyle' };
   var PARAM_VIEW = {
     octaves: 'process', startnotes: 'process', targetnotes: 'process', evolvebars: 'process',
-    driftbars: 'drift', driftsteps: 'drift', velocity: 'output', accent: 'output',
+    driftbars: 'drift', driftsteps: 'drift', velocity: 'output', accent: 'playstyle', hold: 'playstyle',
+    groove: 'playstyle', grooveamount: 'playstyle', groovequantize: 'playstyle',
+    groovevelocity: 'playstyle', grooverandom: 'playstyle', groovebase: 'playstyle',
     aon: 'voiceA', arate: 'voiceA', aratemode: 'voiceA', ashape: 'voiceA', aoffset: 'voiceA', agate: 'voiceA', aoct: 'voiceA',
     bon: 'voiceB', brate: 'voiceB', bratemode: 'voiceB', bshape: 'voiceB', boffset: 'voiceB', bgate: 'voiceB', boct: 'voiceB'
   };
@@ -196,7 +198,7 @@
         return r && (r.focus === viewId || viewId === 'rolls' || (viewId === 'process' && r.notes.length > 0));
       }
       if (w.kind === 'beach') return !w.views || w.views.indexOf(viewId) >= 0;
-      return viewId === 'rolls' || viewId === 'process' || viewId === 'voiceA' || viewId === 'lcd';
+      return viewId === 'rolls' || viewId === 'process' || viewId === 'voiceA' || viewId === 'lcd' || viewId === 'playstyle';
     }).slice(0, 4);
     return '' +
       '<button type="button" class="panel-back" data-panel-overview>← Wszystkie widoki</button>' +
@@ -355,7 +357,7 @@
     clearCoach();
     if (!step.focus) { if (state.zoomView) setZoom(null); return; }
     var keys = null;
-    if (step.focus === 'voiceA' || step.focus === 'voiceB' || step.focus === 'process' || step.focus === 'output') {
+    if (step.focus === 'voiceA' || step.focus === 'voiceB' || step.focus === 'process' || step.focus === 'output' || step.focus === 'playstyle') {
       keys = viewControls(step.focus);
     }
     focusView(step.focus, keys);
@@ -559,7 +561,7 @@
   }
   function sheetParams() {
     var s = state.sheet;
-    var groups = [['all', 'Wszystkie grupy'], ['process', 'Process'], ['voiceA', 'Voice A'], ['voiceB', 'Voice B'], ['output', 'Output'], ['performance', 'Hold'], ['groove', 'Groove']];
+    var groups = [['all', 'Wszystkie grupy'], ['process', 'Process'], ['voiceA', 'Voice A'], ['voiceB', 'Voice B'], ['output', 'Output'], ['playstyle', 'Playstyle']];
     var rows = M.PARAMS.map(function (p) {
       return '<tr data-param-row="' + p.key + '" data-group="' + p.group + '">' +
         '<td><span class="param-name">' + esc(p.shortname) + '</span><span class="param-long">' + esc(p.longname) + '</span></td>' +
